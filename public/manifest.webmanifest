@@ -1,0 +1,13 @@
+{
+  "name": "Schach Analyse",
+  "short_name": "Schach",
+  "description": "Lokale Stockfish-19-Analyse im Browser",
+  "lang": "de",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#111215",
+  "theme_color": "#111215",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

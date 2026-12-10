@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board } from '../components/board/Board';
 import { ArrowOverlay } from '../components/arrows/ArrowOverlay';
-import { EvalBar } from '../components/analysis/EvalBar';
+import { EvalSummary } from '../components/analysis/EvalSummary';
+import { Modal } from '../components/Modal';
 import { EngineLines, type LineView } from '../components/analysis/EngineLines';
 import { SacrificePanel } from '../components/analysis/SacrificePanel';
 import { MoveList } from '../components/MoveList';
@@ -17,13 +18,14 @@ import { useBooks } from '../hooks/useBooks';
 import { useHold } from '../hooks/useHold';
 import { layoutArrows, type ArrowSpec } from '../analysis/arrows/arrows';
 import { arrowKindFor, tagsForMove } from '../analysis/classification/tags';
+import { moveCharacter } from '../analysis/classification/character';
 import { lookupBooks } from '../books/bookIndex';
 import { identifyOpening, loadOpeningNames, type OpeningName } from '../books/lichess';
 import { toWhite } from '../engine/uci';
 import { START_FEN, sideToMove } from '../chess/position';
 import type { MoveTag } from '../types';
 
-type DialogName = 'settings' | 'io' | 'games' | 'books' | null;
+type DialogName = 'settings' | 'io' | 'games' | 'books' | 'game' | 'menu' | null;
 
 export function AnalysisPage() {
   const [settings, update] = useSettings();
@@ -31,6 +33,7 @@ export function AnalysisPage() {
   const { books, compiled, compiledAll, upsert, remove, restoreDefaults, error: bookError } = useBooks(settings.enabledBooks);
   const [dialog, setDialog] = useState<DialogName>(null);
   const [opening, setOpening] = useState<OpeningName | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const fen = game.current.fen;
   const turn = sideToMove(fen);
@@ -134,153 +137,163 @@ export function AnalysisPage() {
   const nps = lines[0]?.nps;
   const loadPct = an.loadProgress ? Math.round((an.loadProgress.loaded / Math.max(1, an.loadProgress.total)) * 100) : 0;
 
+  // What did the last move do? (offensive / defensive / positional …)
+  const lastNode = game.current;
+  const parentFen = lastNode.parent ? game.tree.nodes[lastNode.parent]?.fen : null;
+  const character = useMemo(() => (parentFen && lastNode.uci ? moveCharacter(parentFen, lastNode.uci) : null), [parentFen, lastNode.uci]);
+
+  let engineStatus = '';
+  if (an.engineStatus === 'loading') {
+    engineStatus = an.loadProgress?.phase === 'verify' ? 'Prüfe Engine …' : an.loadProgress?.phase === 'start' ? 'Starte Stockfish …' : `Lade Stockfish 19 … ${loadPct}%${an.loadProgress?.fromCache ? ' (Cache)' : ''}`;
+  } else if (an.engineStatus === 'error') {
+    engineStatus = `Engine-Fehler: ${an.error}`;
+  } else if (an.engineStatus === 'ready') {
+    engineStatus = [
+      `Stockfish 19${an.flavor === 'lite-single' ? ' Lite' : ''}`,
+      depth ? `Tiefe ${depth}` : '',
+      nps ? `${(nps / 1000).toFixed(0)} kN/s` : '',
+      an.paused ? 'pausiert' : an.phase === 'sacrifice' ? 'Opferprüfung' : an.searching ? 'rechnet' : '',
+    ].filter(Boolean).join(' · ');
+  }
+
+  const openingTitle = opening ? `${opening.eco} ${opening.name}` : game.path.length ? 'Notation' : fen === START_FEN ? 'Ausgangsstellung' : 'Stellung aus FEN';
+  const closeMenu = () => setDialog(null);
+
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="brand">
-          <span className="logo" aria-hidden="true" />
-          <h1>Schach Analyse</h1>
+      <section className="board-area">
+        <div className="board-slot">
+          <Board
+            fen={fen}
+            orientation={game.orientation}
+            lastMove={game.current.uci || undefined}
+            showCoordinates={settings.showCoordinates}
+            onMove={onBoardMove}
+            overlay={<ArrowOverlay arrows={arrows} />}
+          />
         </div>
-        <div className="opening" title="Eröffnungsname aus der Lichess-Opening-Library">
-          {opening ? (
-            <>
-              <span className="eco">{opening.eco}</span> {opening.name}
-            </>
-          ) : (
-            <span className="muted">{game.path.length ? 'Unbekannte Eröffnung' : fen === START_FEN ? 'Ausgangsstellung' : 'Stellung aus FEN'}</span>
-          )}
-        </div>
-        <nav className="top-actions">
-          <button className="btn ghost" onClick={() => setDialog('games')}>Partien</button>
-          <button className="btn ghost" onClick={() => setDialog('books')}>Bücher</button>
-          <button className="btn ghost" onClick={() => setDialog('io')}>FEN/PGN</button>
-          <button className="icon-btn" onClick={() => setDialog('settings')} aria-label="Einstellungen" title="Einstellungen">⚙</button>
-        </nav>
-      </header>
+      </section>
 
-      <main className="layout">
-        <section className="board-area">
-          <div className={'evalbar-slot' + (visible ? '' : ' hidden')}>{visible && <EvalBar white={bestWhite} orientation={game.orientation} matedSide={matedSide} depth={depth} />}</div>
-          <div className="board-slot">
-            <Board
-              fen={fen}
+      <main className="sheet">
+        <header className="sheet-head">
+          <h1 className="opening-title" title="Eröffnungsname aus der Lichess-Opening-Library">
+            {opening && <span className="eco">{opening.eco}</span>}
+            {opening ? opening.name : openingTitle}
+          </h1>
+          <button className="icon-btn ghost-icon" onClick={game.forward} aria-label="Zug vor" title="Zug vor (→)" disabled={!game.current.children.length}>›</button>
+          <button className="icon-btn ghost-icon burger" onClick={() => setDialog('menu')} aria-label="Menü und Einstellungen" title="Menü">
+            <span /><span /><span />
+          </button>
+        </header>
+
+        <div className="sheet-scroll">
+          <MoveList tree={game.tree} currentId={game.currentId} onSelect={game.goTo} onDelete={game.deleteVariation} onPromote={game.promote} />
+
+          {gameOverText && !visible && <div className="gameover">{gameOverText}</div>}
+          {bookError && <div className="error small">{bookError}</div>}
+
+          {visible && (
+            <EvalSummary
+              white={bestWhite}
               orientation={game.orientation}
-              lastMove={game.current.uci || undefined}
-              showCoordinates={settings.showCoordinates}
-              onMove={onBoardMove}
-              overlay={<ArrowOverlay arrows={arrows} />}
+              matedSide={matedSide}
+              gameOverText={gameOverText}
+              depth={depth}
+              character={character}
+              lastSan={game.current.san || null}
+              status={engineStatus}
             />
-          </div>
-        </section>
-
-        <aside className="panel">
-          <div className="controls">
-            <button
-              className={'toggle ' + (settings.analysisOn ? 'on' : 'off')}
-              aria-pressed={settings.analysisOn}
-              onClick={() => update({ analysisOn: !settings.analysisOn })}
-            >
-              ANALYSIS {settings.analysisOn ? 'ON' : 'OFF'}
-            </button>
-            <button
-              className={'hold-btn' + (holding ? ' holding' : '')}
-              disabled={settings.analysisOn || (hintBlocked && !holding)}
-              title={settings.analysisOn ? 'Nur bei ausgeschalteter Analyse nötig' : 'Gedrückt halten, um die Analyse kurz einzublenden'}
-              {...holdHandlers}
-            >
-              Save
-            </button>
-            <span className="hint-count" title="Genutzte Hints in dieser Partie">
-              Hints {game.hintsUsed}
-              {settings.hintLimit > 0 ? `/${settings.hintLimit}` : ''}
-            </span>
-            <button className="btn small" onClick={() => (an.paused ? scheduler.resume() : scheduler.pause())} disabled={an.engineStatus !== 'ready'}>
-              {an.paused ? 'Fortsetzen' : 'Stopp'}
-            </button>
-          </div>
-
-          <div className="status small">
-            {an.engineStatus === 'loading' && (
-              <div className="loading">
-                <span>
-                  {an.loadProgress?.phase === 'verify' ? 'Prüfe Engine (SHA-256) …' : an.loadProgress?.phase === 'start' ? 'Starte Stockfish …' : `Lade Stockfish 19 … ${loadPct}%`}
-                  {an.loadProgress?.fromCache ? ' (Cache)' : ''}
-                </span>
-                <div className="progress"><div style={{ width: `${loadPct}%` }} /></div>
-              </div>
-            )}
-            {an.engineStatus === 'error' && (
-              <div className="error">
-                {an.error} <button className="link" onClick={() => scheduler.restartEngine()}>Erneut versuchen</button>
-              </div>
-            )}
-            {an.engineStatus === 'ready' && (
-              <span className="muted">
-                {an.engineName}
-                {an.flavor === 'lite-single' ? ' (Lite)' : ''}
-                {visible && depth ? ` · Tiefe ${depth}` : ''}
-                {visible && nps ? ` · ${(nps / 1000).toFixed(0)} kN/s` : ''}
-                {an.paused ? ' · pausiert' : an.phase === 'sacrifice' ? ' · Opferprüfung' : an.searching ? ' · rechnet' : !engineActive ? ' · ruht (ausgeblendet)' : ''}
-              </span>
-            )}
-            {bookError && <div className="error">{bookError}</div>}
-          </div>
-
-          {gameOverText && <div className="gameover">{gameOverText}</div>}
-
-          {visible ? (
-            <div className="analysis-sections">
-              <section>
-                <h3>Engine · MultiPV {settings.multipv}</h3>
-                <EngineLines fen={fen} turn={turn} views={lineViews} settings={settings} onPlay={playUci} stale={an.linesFromCache} />
-              </section>
-              <section>
-                <h3>Opfer-Analyse</h3>
-                <SacrificePanel fen={fen} turn={turn} results={sacrifices} progress={an.sacProgress} phase={an.phase} done={an.fen === fen && an.sacDone} settings={settings} onPlay={playUci} />
-              </section>
-              <section>
-                <h3>Buchzüge</h3>
-                {bookMoves.length === 0 ? (
-                  <p className="muted small">Kein Buchzug in aktivierten Büchern.</p>
-                ) : (
-                  <ul className="book-moves">
-                    {bookMoves.map((b) => (
-                      <li key={b.uci}>
-                        <button className="line-move" style={{ borderColor: settings.arrowColors.book }} onClick={() => playUci(b.uci)}>
-                          <span className="san">{b.san}</span>
-                          <span className="muted small">×{b.weight}</span>
-                        </button>
-                        <span className="small">
-                          {b.books.map((x) => `${x.bookName}: ${x.lines.join(', ')}`).join(' · ')}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            </div>
-          ) : (
-            <div className="hidden-note muted small">Analyse ausgeblendet. „Save“ gedrückt halten für einen kurzen Hinweis.</div>
           )}
 
-          <section className="moves-section">
-            <h3>Züge</h3>
-            <MoveList tree={game.tree} currentId={game.currentId} onSelect={game.goTo} onDelete={game.deleteVariation} onPromote={game.promote} />
-          </section>
-
-          <div className="navbar">
-            <button className="icon-btn" onClick={game.toStart} aria-label="Zum Anfang" title="Zum Anfang (Pos1)">⏮</button>
-            <button className="icon-btn" onClick={game.back} aria-label="Zug zurück" title="Zug zurück (←)">◀</button>
-            <button className="icon-btn" onClick={game.forward} aria-label="Zug vor" title="Zug vor (→)">▶</button>
-            <button className="icon-btn" onClick={game.toEnd} aria-label="Zum Ende" title="Zum Ende (Ende)">⏭</button>
-            <button className="icon-btn" onClick={game.flip} aria-label="Brett drehen" title="Brett drehen (F)">⇅</button>
-            <button className="btn small" onClick={() => confirm('Neue Partie beginnen? Die aktuelle Analyse wird ersetzt (vorher unter „Partien“ speichern).') && game.newGame()}>
-              Neu
-            </button>
-          </div>
-        </aside>
+          {settings.analysisOn && (
+            <details className="details" open={detailsOpen} onToggle={(e) => setDetailsOpen((e.target as HTMLDetailsElement).open)}>
+              <summary>Engine-Varianten, Opfer &amp; Buchzüge</summary>
+              <div className="analysis-sections">
+                <section>
+                  <h3>Engine · MultiPV {settings.multipv}</h3>
+                  <EngineLines fen={fen} turn={turn} views={lineViews} settings={settings} onPlay={playUci} stale={an.linesFromCache} />
+                </section>
+                <section>
+                  <h3>Opfer-Analyse</h3>
+                  <SacrificePanel fen={fen} turn={turn} results={sacrifices} progress={an.sacProgress} phase={an.phase} done={an.fen === fen && an.sacDone} settings={settings} onPlay={playUci} />
+                </section>
+                <section>
+                  <h3>Buchzüge</h3>
+                  {bookMoves.length === 0 ? (
+                    <p className="muted small">Kein Buchzug in aktivierten Büchern.</p>
+                  ) : (
+                    <ul className="book-moves">
+                      {bookMoves.map((b) => (
+                        <li key={b.uci}>
+                          <button className="line-move" style={{ borderColor: settings.arrowColors.book }} onClick={() => playUci(b.uci)}>
+                            <span className="san">{b.san}</span>
+                            <span className="muted small">×{b.weight}</span>
+                          </button>
+                          <span className="small">{b.books.map((x) => `${x.bookName}: ${x.lines.join(', ')}`).join(' · ')}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </div>
+            </details>
+          )}
+        </div>
       </main>
 
+      <nav className="bottombar" aria-label="Aktionen">
+        <button onClick={() => setDialog('game')}>Game</button>
+        <button onClick={game.flip}>Rotate Board</button>
+        <button onClick={game.back} disabled={!game.current.parent}>Takeback</button>
+        <button
+          className={'hold-btn' + (holding ? ' holding' : '') + (settings.analysisOn ? ' always' : '')}
+          disabled={settings.analysisOn || (hintBlocked && !holding)}
+          title={settings.analysisOn ? 'Analyse ist eingeschaltet – Züge werden schon gezeigt' : hintBlocked ? 'Hint-Limit für diese Partie erreicht' : 'Gedrückt halten, um die Analyse einzublenden'}
+          {...holdHandlers}
+        >
+          Reveal Moves
+          {settings.hintLimit > 0 && !settings.analysisOn && <span className="badge">{game.hintsUsed}/{settings.hintLimit}</span>}
+        </button>
+      </nav>
+
+      {dialog === 'game' && (
+        <Modal title="Game" onClose={closeMenu} sheet>
+          <div className="menu-list">
+            <button className="menu-item" onClick={() => { closeMenu(); if (confirm('Neue Partie beginnen? Die aktuelle Analyse wird ersetzt (vorher speichern, falls nötig).')) game.newGame(); }}>Neue Partie</button>
+            <button className="menu-item" onClick={() => setDialog('games')}>Partien speichern &amp; laden</button>
+            <button className="menu-item" onClick={() => setDialog('io')}>FEN / PGN importieren oder exportieren</button>
+            <div className="menu-row">
+              <button className="icon-btn" onClick={game.toStart} aria-label="Zum Anfang">⏮</button>
+              <button className="icon-btn" onClick={game.back} aria-label="Zug zurück">◀</button>
+              <button className="icon-btn" onClick={game.forward} aria-label="Zug vor">▶</button>
+              <button className="icon-btn" onClick={game.toEnd} aria-label="Zum Ende">⏭</button>
+            </div>
+            <p className="muted small">Hints in dieser Partie: {game.hintsUsed}{settings.hintLimit > 0 ? ` von ${settings.hintLimit}` : ''}</p>
+          </div>
+        </Modal>
+      )}
+      {dialog === 'menu' && (
+        <Modal title="Menü" onClose={closeMenu} sheet>
+          <div className="menu-list">
+            <button className={'toggle ' + (settings.analysisOn ? 'on' : 'off')} aria-pressed={settings.analysisOn} onClick={() => update({ analysisOn: !settings.analysisOn })}>
+              ANALYSIS {settings.analysisOn ? 'ON' : 'OFF'}
+            </button>
+            <p className="muted small">ON: Pfeile, Bewertung und Varianten immer sichtbar. OFF: nur solange „Reveal Moves“ gedrückt gehalten wird.</p>
+            <button className="menu-item" onClick={() => setDialog('settings')}>Einstellungen</button>
+            <button className="menu-item" onClick={() => setDialog('books')}>Eröffnungsbücher</button>
+            <div className="menu-row">
+              <span className="muted small grow">{engineStatus || 'Engine startet …'}</span>
+              {an.engineStatus === 'error' ? (
+                <button className="btn small" onClick={() => scheduler.restartEngine()}>Neu starten</button>
+              ) : (
+                <button className="btn small" onClick={() => (an.paused ? scheduler.resume() : scheduler.pause())} disabled={an.engineStatus !== 'ready'}>
+                  {an.paused ? 'Fortsetzen' : 'Pausieren'}
+                </button>
+              )}
+            </div>
+          </div>
+        </Modal>
+      )}
       {dialog === 'settings' && <SettingsDialog settings={settings} update={update} engine={an} onRestartEngine={() => scheduler.restartEngine()} onClose={() => setDialog(null)} />}
       {dialog === 'io' && (
         <ImportExportDialog

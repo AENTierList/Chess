@@ -14,8 +14,11 @@ Browserbasierte Schachanalyse mit **Stockfish 19 (WebAssembly)**, MultiPV, farbi
 | Stockfish 19 WASM im Web Worker, UCI, Threads/Hash/MultiPV (1–10, Standard 5), Tiefe/Zeit/unbegrenzt | ✅ |
 | Evaluation Bar (Weiß-Perspektive, Matt `M3`/`-M2`, folgt der Brettdrehung) | ✅ |
 | MultiPV-Kandidaten mit Bewertung, Hauptvariante, Tags und SVG-Pfeilen | ✅ |
-| `ANALYSIS ON/OFF` (blendet Pfeile, Bar und Infos komplett aus) | ✅ |
-| `Save`-Button (nur Gedrückthalten, sofortiges Ausblenden beim Loslassen, Hint-Zähler und -Limit pro Partie) | ✅ |
+| Handy-Layout: Brett oben, Notation darunter, untere Leiste `Game` · `Rotate Board` · `Takeback` · `Reveal Moves`, Menü (☰) für Analyse-Schalter, Einstellungen und Bücher; als Web-App zum Startbildschirm hinzufügbar | ✅ |
+| `ANALYSIS ON/OFF` im Menü (blendet Pfeile, Bewertung und Infos komplett aus) | ✅ |
+| Bewertungsblock: Balken, Zahl aus Sicht der unten stehenden Seite, Einschätzung in Worten (ausgeglichen … steht auf Gewinn, Matt in N) | ✅ |
+| Charakter des letzten Zugs (Offensiv, Defensiv, Positionell, Abtausch, Opfer, Matt) – regelbasiert aus Schach, Material nach Schlagabtausch, neuen und parierten Drohungen | ✅ |
+| `Reveal Moves`-Button (früher „Save“; nur Gedrückthalten, sofortiges Ausblenden beim Loslassen, Hint-Zähler und -Limit pro Partie) | ✅ |
 | Opfererkennung außerhalb der MultiPV-Liste mit Widerlegungsprüfung und Klassifizierung | ✅ |
 | Spielstil-Profil (Aggressivität, Bauernopfer) – beeinflusst nur die praktische Einstufung | ✅ |
 | Eröffnungsbücher (Main, Gambit, Trap), mehrere Bücher, Gewichtung, eigene Varianten, PGN-Import, Transpositionen | ✅ |
