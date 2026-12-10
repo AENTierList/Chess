@@ -27,7 +27,10 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--text); overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+/* App shell: the page itself never scrolls or rubber-bands (iOS home-screen app);
+   only the inner areas (notation, details, dialogs) scroll. */
+html, body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--bg); color: var(--text); -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
 h1, h2, h3, h4 { margin: 0; font-weight: 600; }
 .muted { color: var(--muted); }
@@ -54,10 +57,13 @@ label.btn { display: inline-flex; align-items: center; }
 /* ---------- layout (mobile first: board, notation sheet, bottom bar) ---------- */
 :root { --col: min(100vw, 560px); --bar-h: 58px; }
 .app {
-  height: 100%; height: 100dvh; width: var(--col); margin: 0 auto;
+  height: 100%; width: var(--col); margin: 0 auto;
+  /* Keep clear of the iPhone status bar / notch and the home indicator. */
+  padding-top: env(safe-area-inset-top);
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); overflow: hidden;
-  --board: min(var(--col), calc(100dvh - var(--bar-h) - 230px));
-  --board: max(260px, min(var(--col), calc(100dvh - var(--bar-h) - 230px)));
+  --safe-y: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
+  --board: min(var(--col), calc(100vh - var(--bar-h) - 230px - var(--safe-y)));
+  --board: max(240px, min(var(--col), calc(100dvh - var(--bar-h) - 230px - var(--safe-y))));
 }
 .board-area { display: flex; justify-content: center; background: var(--bg); min-width: 0; overflow: hidden; }
 .board-slot { width: var(--board); height: var(--board); }
@@ -100,7 +106,7 @@ label.btn { display: inline-flex; align-items: center; }
   display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg-2); border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
 }
-.bottombar button {
+.bottombar button { touch-action: manipulation;
   height: var(--bar-h); background: none; border: none; border-radius: 0; color: var(--text); cursor: pointer;
   font-size: 13px; font-weight: 600; padding: 0 4px; position: relative;
 }
@@ -121,7 +127,7 @@ label.btn { display: inline-flex; align-items: center; }
 .menu-row { display: flex; gap: 8px; align-items: center; }
 .menu-row .icon-btn { flex: 1; min-height: 44px; font-size: 18px; }
 
-.modal-backdrop.as-sheet { align-items: end; padding: 0; }
+.modal-backdrop.as-sheet { align-items: end; padding: env(safe-area-inset-top) 0 0; }
 .sheet-modal { width: var(--col); border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); max-height: 85dvh; }
 
 /* ---------- board ---------- */
@@ -205,12 +211,12 @@ label.btn { display: inline-flex; align-items: center; }
 .variation-actions { display: flex; gap: 6px; padding: 6px 0; }
 
 /* ---------- dialogs ---------- */
-.modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; z-index: 100; padding: 16px; }
-.modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; width: min(560px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; z-index: 100; padding: 16px; padding-top: calc(16px + env(safe-area-inset-top)); overscroll-behavior: contain; }
+.modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; }
 .modal.wide { width: min(920px, 100%); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .modal-head h2 { font-size: 16px; }
-.modal-body { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.modal-body { overflow-y: auto; overscroll-behavior: contain; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 input:not([type]), input[type='number'], input[type='text'], select, textarea {
   background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
