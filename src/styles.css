@@ -30,7 +30,7 @@ html, body, #root { height: 100%; margin: 0; }
 /* App shell: the page itself never scrolls or rubber-bands (iOS home-screen app);
    only the inner areas (notation, details, dialogs) scroll. */
 html, body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; }
-body { background: var(--bg); color: var(--text); -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+body { background: #000; color: var(--text); -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
 h1, h2, h3, h4 { margin: 0; font-weight: 600; }
 .muted { color: var(--muted); }
@@ -62,8 +62,8 @@ label.btn { display: inline-flex; align-items: center; }
   position: fixed; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto; width: var(--col);
   /* Keep clear of the status bar / notch. When there is an inset, add a little extra room
      because iOS draws a soft fade under the status bar. */
-  --top-gap: calc(env(safe-area-inset-top) + min(env(safe-area-inset-top), 14px));
-  --bottom-gap: max(0px, calc(env(safe-area-inset-bottom) - 12px));
+  --top-gap: env(safe-area-inset-top);
+  --bottom-gap: env(safe-area-inset-bottom);
   padding-top: var(--top-gap);
   background: var(--bg);
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); overflow: hidden;
@@ -80,8 +80,8 @@ label.btn { display: inline-flex; align-items: center; }
 .opening-title { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; line-height: 1.25; }
 .opening-title.wrap { white-space: normal; }
 .opening-title .eco { font-size: .78em; }
-.book-hints { display: flex; flex-direction: column; gap: 3px; font-size: 11px; line-height: 1.35; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; }
-.book-hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; background: none; border: none; padding: 0; text-align: left; color: inherit; cursor: pointer; font-size: inherit; }
+.book-hints { flex: none; display: flex; flex-direction: column; gap: 2px; font-size: 11px; line-height: 1.35; color: var(--muted); padding: 0 14px 6px; }
+.book-hint { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; background: none; border: none; padding: 0; text-align: left; color: inherit; cursor: pointer; font-size: inherit; }
 .book-hint.open { display: block; }
 .book-hint .san { font-weight: 700; margin-right: 4px; }
 .ghost-icon { background: transparent; border-color: transparent; font-size: 22px; line-height: 1; min-width: 40px; min-height: 40px; }
@@ -138,8 +138,8 @@ label.btn { display: inline-flex; align-items: center; }
 .menu-row { display: flex; gap: 8px; align-items: center; }
 .menu-row .icon-btn { flex: 1; min-height: 44px; font-size: 18px; }
 
-.modal-backdrop.as-sheet { align-items: end; padding: env(safe-area-inset-top) 0 0; }
-.sheet-modal { width: var(--col); border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); max-height: 85dvh; }
+.modal-backdrop.as-sheet { align-items: flex-end; padding: env(safe-area-inset-top) 0 0; }
+.sheet-modal { width: var(--col); border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); max-height: 85%; }
 
 /* ---------- board ---------- */
 .board {
@@ -222,8 +222,9 @@ label.btn { display: inline-flex; align-items: center; }
 .variation-actions { display: flex; gap: 6px; padding: 6px 0; }
 
 /* ---------- dialogs ---------- */
-.modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; z-index: 100; padding: 16px; padding-top: calc(16px + env(safe-area-inset-top)); overscroll-behavior: contain; }
-.modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; padding-top: calc(16px + env(safe-area-inset-top)); overscroll-behavior: contain; }
+.modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; width: min(560px, 100%); max-height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.modal-body { min-height: 0; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 .modal.wide { width: min(920px, 100%); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .modal-head h2 { font-size: 16px; }

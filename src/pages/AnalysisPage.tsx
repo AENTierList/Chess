@@ -197,6 +197,22 @@ export function AnalysisPage() {
           </button>
         </header>
 
+        {visible && bookMoves.length > 1 && (
+          <div className="book-hints" aria-label="Buchzüge und ihre Eröffnungen">
+            {bookMoves.map((b) => {
+              const names = [...new Set(b.books.flatMap((x) => x.lines))];
+              const open = openHint === b.uci;
+              return (
+                <button key={b.uci} className={'book-hint' + (open ? ' open' : '')} onClick={() => setOpenHint(open ? null : b.uci)} title={names.join(', ')}>
+                  <span className="san" style={{ color: settings.arrowColors.book }}>{b.san}</span>
+                  {names.join(', ')}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+
         <div className="sheet-moves">
           <MoveList tree={game.tree} currentId={game.currentId} onSelect={game.goTo} onDelete={game.deleteVariation} onPromote={game.promote} />
         </div>
@@ -217,21 +233,6 @@ export function AnalysisPage() {
               lastSan={game.current.san || null}
               status={engineStatus}
             />
-          )}
-
-          {visible && bookMoves.length > 1 && (
-            <div className="book-hints" aria-label="Buchzüge und ihre Eröffnungen">
-              {bookMoves.map((b) => {
-                const names = [...new Set(b.books.flatMap((x) => x.lines))];
-                const open = openHint === b.uci;
-                return (
-                  <button key={b.uci} className={'book-hint' + (open ? ' open' : '')} onClick={() => setOpenHint(open ? null : b.uci)} title={names.join(', ')}>
-                    <span className="san" style={{ color: settings.arrowColors.book }}>{b.san}</span>
-                    {names.join(', ')}
-                  </button>
-                );
-              })}
-            </div>
           )}
 
           {settings.analysisOn && (
