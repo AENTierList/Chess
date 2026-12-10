@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Chess, type Square } from 'chess.js';
 import { PIECE_IMG, PIECE_NAME } from './pieces';
-import { FILES, squareToXY, xyToSquare } from '../../chess/position';
+import { FILES, isLightSquare, squareToXY, xyToSquare } from '../../chess/position';
 import type { Color } from '../../types';
 
 interface BoardProps {
@@ -148,7 +148,7 @@ export function Board({ fen, orientation, lastMove, showCoordinates, onMove, ove
   for (let y = 0; y < 8; y++) {
     for (let x = 0; x < 8; x++) {
       const sq = xyToSquare(x, y, orientation)!;
-      const light = (sq.charCodeAt(0) - 97 + parseInt(sq[1], 10)) % 2 === 1;
+      const light = isLightSquare(sq);
       const cls = ['sq', light ? 'light' : 'dark'];
       if (lastMove && (lastMove.slice(0, 2) === sq || lastMove.slice(2, 4) === sq)) cls.push('last');
       if (selected === sq) cls.push('selected');

@@ -139,3 +139,15 @@ describe('PGN', () => {
     expect(parsePgn('[Event "a"]\n\n1. e4 *\n\n[Event "b"]\n\n1. d4 *').length).toBe(2);
   });
 });
+
+describe('board colours', () => {
+  it('a1 and h8 are dark, h1 and a8 are light', async () => {
+    const { isLightSquare } = await import('./position');
+    expect(isLightSquare('a1')).toBe(false);
+    expect(isLightSquare('h8')).toBe(false);
+    expect(isLightSquare('h1')).toBe(true);
+    expect(isLightSquare('a8')).toBe(true);
+    expect(isLightSquare('d1')).toBe(true); // white queen on her own colour
+    expect(isLightSquare('d8')).toBe(false); // black queen on her own colour
+  });
+});

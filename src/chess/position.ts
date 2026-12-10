@@ -99,6 +99,11 @@ export function materialBalance(c: Chess, color: Color): number {
 
 export const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 
+/** a1 is dark, h1 light, a8 light, h8 dark (file index 0-7 + rank number 1-8 even = light). */
+export function isLightSquare(sq: string): boolean {
+  return (sq.charCodeAt(0) - 97 + parseInt(sq[1], 10)) % 2 === 0;
+}
+
 export function squareToXY(sq: string, orientation: Color): { x: number; y: number } {
   const file = sq.charCodeAt(0) - 97;
   const rank = parseInt(sq[1], 10) - 1;
