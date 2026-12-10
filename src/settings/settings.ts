@@ -8,6 +8,9 @@ export interface StyleProfile {
   includePawnSacrifices: boolean;
 }
 
+/** bump when the default arrow priority changes, so stored lists are migrated */
+export const ARROW_PRIORITY_REV = 2;
+
 export interface Settings {
   version: 1;
   // engine
@@ -28,6 +31,8 @@ export interface Settings {
   maxArrows: number;
   arrowColors: Record<ArrowKind, string>;
   arrowPriority: ArrowKind[];
+  /** revision of the default priority the stored list was based on */
+  arrowPriorityRev: number;
   showCoordinates: boolean;
   // hints
   hintLimit: number; // 0 = unlimited
@@ -74,7 +79,9 @@ export const DEFAULT_SETTINGS: Settings = {
     book: '#9a6a3c',
     candidate: '#8a93a6',
   },
-  arrowPriority: ['brilliant', 'sacrifice', 'best', 'tactical', 'book', 'candidate'],
+  // Book moves rank above the engine's best move (owner's preference).
+  arrowPriority: ['brilliant', 'sacrifice', 'book', 'best', 'tactical', 'candidate'],
+  arrowPriorityRev: ARROW_PRIORITY_REV,
   showCoordinates: true,
   hintLimit: 0,
   sacrificeIntensity: 'medium',
@@ -109,7 +116,10 @@ export function sanitizeSettings(raw: Partial<Settings> | null | undefined): Set
   if (!['infinite', 'depth', 'time'].includes(s.limitMode)) s.limitMode = d.limitMode;
   if (!['off', 'low', 'medium', 'high'].includes(s.sacrificeIntensity)) s.sacrificeIntensity = d.sacrificeIntensity;
   s.arrowColors = { ...d.arrowColors, ...(raw?.arrowColors ?? {}) };
-  const prio = Array.isArray(raw?.arrowPriority) ? raw!.arrowPriority.filter((k) => k in d.arrowColors) : [];
+  // Lists saved under an older default revision are reset to the current default.
+  const current = raw?.arrowPriorityRev === ARROW_PRIORITY_REV;
+  const prio = current && Array.isArray(raw?.arrowPriority) ? raw!.arrowPriority.filter((k) => k in d.arrowColors) : [];
+  s.arrowPriorityRev = ARROW_PRIORITY_REV;
   s.arrowPriority = [...new Set([...prio, ...d.arrowPriority])] as Settings['arrowPriority'];
   s.style = { ...d.style, ...(raw?.style ?? {}) };
   s.style.aggression = clamp(s.style.aggression, 0, 100, d.style.aggression);

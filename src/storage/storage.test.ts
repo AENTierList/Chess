@@ -64,18 +64,44 @@ describe('opening books', () => {
     const weighted = books.map((b) => (b.id === 'main' ? { ...main, weights: { [`${key}|e2e4`]: 0 } } : b)).filter((b) => b.id === 'main');
     const moves = lookupBooks(weighted.map(compileBook), weighted, c.fen());
     expect(moves.some((m) => m.uci === 'e2e4')).toBe(false);
-    expect(moves.some((m) => m.uci === 'd2d4')).toBe(true);
+    const unweighted = [main];
+    expect(lookupBooks(unweighted.map(compileBook), unweighted, c.fen()).some((m) => m.uci === 'e2e4')).toBe(true);
+  });
+
+  it('only offers book moves for the side the opening is played for', async () => {
+    const main = (await loadBooks()).filter((b) => b.id === 'main');
+    const compiled = main.map(compileBook);
+    const at = (...moves: string[]) => {
+      const c = new Chess();
+      moves.forEach((m) => c.move(m));
+      return lookupBooks(compiled, main, c.fen()).map((m) => m.uci);
+    };
+    // Start position, White to move: Vienna (White) gives 1.e4; Nimzo-Indian and
+    // Accelerated Dragon are Black repertoires, so 1.d4 is not offered.
+    expect(at()).toEqual(['e2e4']);
+    // After 1.e4 Black is to move: the Accelerated Dragon (Black) offers 1...c5, while
+    // 1...e5 only appears in the White Vienna repertoire and is therefore not a book move.
+    expect(at('e4')).toContain('c7c5');
+    expect(at('e4')).not.toContain('e7e5');
+    // After 1.e4 e5 White is to move again: Vienna's 2.Nc3.
+    expect(at('e4', 'e5')).toContain('b1c3');
   });
 });
 
 describe('settings', () => {
   it('clamps invalid values and keeps defaults', () => {
-    const s = sanitizeSettings({ multipv: 99, hashMb: -5, arrowPriority: ['book'] as any, engineFlavor: 'x' as any });
+    const s = sanitizeSettings({ multipv: 99, hashMb: -5, arrowPriority: ['tactical'] as any, arrowPriorityRev: 2, engineFlavor: 'x' as any });
     expect(s.multipv).toBe(10);
     expect(s.hashMb).toBe(1);
     expect(s.engineFlavor).toBe('auto');
-    expect(s.arrowPriority[0]).toBe('book');
+    expect(s.arrowPriority[0]).toBe('tactical');
     expect(s.arrowPriority).toHaveLength(DEFAULT_SETTINGS.arrowPriority.length);
     expect(DEFAULT_SETTINGS.multipv).toBe(5);
+  });
+
+  it('migrates a priority list saved under the old default (best before book)', () => {
+    const old = sanitizeSettings({ arrowPriority: ['brilliant', 'sacrifice', 'best', 'tactical', 'book', 'candidate'] as any });
+    expect(old.arrowPriority.indexOf('book')).toBeLessThan(old.arrowPriority.indexOf('best'));
+    expect(old.arrowPriorityRev).toBe(2);
   });
 });

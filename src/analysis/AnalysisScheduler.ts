@@ -384,7 +384,8 @@ export class AnalysisScheduler {
       const cand = cands.find((c) => c.uci === line.pv[0]);
       if (!cand) continue;
       const practical = practicalFeatures(fen, line.pv);
-      const cls = classifySacrifice({ score: line.score, best, materialLoss: cand.materialLoss, practical, t });
+      const alternative = this.state.lines.find((l) => l.pv[0] !== line.pv[0])?.score ?? null;
+      const cls = classifySacrifice({ score: line.score, best, materialLoss: cand.materialLoss, practical, t, alternative });
       fromLines.push({
         uci: cand.uci,
         san: cand.san,
@@ -427,7 +428,7 @@ export class AnalysisScheduler {
     };
     for (const cand of candidates) {
       if (gen !== this.gen) return;
-      const cacheKey = `${key}|${cand.uci}|${intensity}|${style.aggression}`;
+      const cacheKey = `v2|${key}|${cand.uci}|${intensity}|${style.aggression}`; // v2: brilliant rule revised
       const cached = this.sacMemo.get(cacheKey) ?? (await getCachedSacrifice(cacheKey).catch(() => undefined));
       if (cached) {
         results.push(cached);

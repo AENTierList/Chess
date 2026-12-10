@@ -86,10 +86,21 @@ describe('refutation and classification', () => {
     expect(classifySacrifice({ score: { type: 'mate', value: 4 }, best: { type: 'mate', value: 4 }, materialLoss: 3, practical: practical({}), t }).classification).toBe('brilliant');
   });
 
-  it('does not call a temporary sacrifice brilliant', () => {
+  it('a piece sacrifice that is the best move is brilliant, also when a combination wins it back', () => {
     const best = { type: 'cp' as const, value: 50 };
     const r = classifySacrifice({ score: { type: 'cp', value: 50 }, best, materialLoss: 3, practical: practical({ materialAtPvEnd: 0 }), t });
-    expect(r.classification).toBe('sound');
+    expect(r.classification).toBe('brilliant');
+    expect(r.reason).toContain('zurück');
+  });
+
+  it('is not brilliant when the position was already completely winning, or for a mere pawn', () => {
+    const winning = { type: 'cp' as const, value: 650 };
+    expect(classifySacrifice({ score: winning, best: winning, materialLoss: 3, practical: practical({ materialAtPvEnd: -3 }), t, alternative: { type: 'cp', value: 600 } }).classification).toBe('sound');
+    // Greek gift: the sacrifice itself creates the winning position (+7.11 vs. +3.05 otherwise) -> brilliant.
+    const greek = { type: 'cp' as const, value: 711 };
+    expect(classifySacrifice({ score: greek, best: greek, materialLoss: 2, practical: practical({ materialAtPvEnd: 0 }), t, alternative: { type: 'cp', value: 305 } }).classification).toBe('brilliant');
+    const eq = { type: 'cp' as const, value: 20 };
+    expect(classifySacrifice({ score: eq, best: eq, materialLoss: 1, practical: practical({ materialAtPvEnd: -1 }), t }).classification).toBe('sound');
   });
 
   it('measures practical pressure along a PV', () => {
@@ -116,7 +127,7 @@ describe('tags and arrows', () => {
     const best = line(1, 40, ['e2e4']);
     const tags = tagsForMove({ uci: 'e2e4', line: best, bestLine: best, inBook: true });
     expect(tags).toEqual(expect.arrayContaining(['best', 'book']));
-    expect(arrowKindFor(tags, DEFAULT_SETTINGS.arrowPriority)).toBe('best');
+    expect(arrowKindFor(tags, DEFAULT_SETTINGS.arrowPriority)).toBe('book'); // book ranks above best by default
     expect(arrowKindFor(tags, ['book', 'best', 'brilliant', 'sacrifice', 'tactical', 'candidate'])).toBe('book');
     expect(arrowKindFor([], DEFAULT_SETTINGS.arrowPriority)).toBe('candidate');
   });

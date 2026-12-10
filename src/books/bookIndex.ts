@@ -51,6 +51,8 @@ export function compileBook(book: Book): CompiledBook {
       for (const node of Object.values(tree.nodes)) {
         if (node.parent === null) continue;
         const parent = tree.nodes[node.parent];
+        // Only the repertoire side's moves are book moves; the opponent's moves just lead there.
+        if (parent.fen.split(' ')[1] !== line.color) continue;
         const key = positionKey(parent.fen);
         let moves = positions.get(key);
         if (!moves) positions.set(key, (moves = new Map()));

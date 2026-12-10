@@ -36,9 +36,9 @@ src/
     AnalysisScheduler.ts   steuert die eine Engine-Instanz: MultiPV → Opferphase → weiter
     material.ts            Material-/Quiescence-Prüfung aller legalen Züge
     sacrifices/            Kandidatenauswahl, Widerlegung, Praxis-Merkmale, Klassifizierung
-    classification/        Tags (best, tactical, sacrifice, brilliant, book) und Farbpriorität
+    classification/        Tags (best, tactical, sacrifice, brilliant, book) und Farbpriorität (Standard: Brilliant > Opfer > Buch > Bester > Taktik)
     arrows/                Pfeil-Layout (Versatz, L-Form für Springer, Rangfolge)
-  books/               Standardbücher (wörtlich aus dem Briefing), Buch-Index, Lichess-Namen
+  books/               Standardbücher (wörtlich aus dem Briefing), Buch-Index (Buchzüge nur für die Farbe der jeweiligen Linie), Lichess-Namen
   chess/               Positionen, FEN, Spielbaum mit Varianten, PGN-Parser/Export
   components/          Brett, Pfeile, Analyse-Panels, Zugliste, Dialoge
   engine/              Engine-Loader (Teile, Cache, SHA-256), UCI-Parser, EngineController
@@ -67,7 +67,7 @@ data/lichess/          Lichess chess-openings (CC0), gepinnter Commit
 3. **Sofortige Widerlegung:** Für Kandidaten außerhalb der MultiPV-Liste läuft eine kurze Suche `go movetime … searchmoves <zug>`. Ist das Ergebnis ≤ −2,50 und mindestens 2,50 schlechter als der beste Zug (oder ein Matt gegen sich), wird der Kandidat mit der Widerlegung (Antwortzug aus der PV) als *Unsound* verworfen. Ein Zug wird nicht verworfen, nur weil er nicht der beste ist.
 4. **Vertiefte Analyse:** Überlebende Kandidaten bekommen eine längere `searchmoves`-Suche. Entlang der PV werden Schachgebote, erzwungene Antworten (Schach oder ≤ 3 legale Züge), Angreifer der Königszone, Entwicklungsvorsprung und die Materialbilanz am PV-Ende ermittelt (Druck 0–100).
 5. **Klassifizierung:**
-   - *Brilliant Candidate*: höchstens 0,20 schlechter als der beste Zug, mindestens eine Qualität geopfert, das Material bleibt in der PV weg (oder es folgt ein forciertes Matt).
+   - *Brilliant Candidate*: höchstens 0,20 schlechter als der beste Zug, mindestens eine Qualität geopfert (auch nach allen Schlagfolgen), und die Stellung war ohne das Opfer nicht schon klar gewonnen (beste Alternative unter +5,00) – auch wenn eine Kombination das Material später zurückgewinnt (z. B. Lxh7+, Sxe5 in Légal's Mate). Ein forciertes Matt durch ein Opfer zählt ebenfalls.
    - *Sound Sacrifice*: höchstens 0,40 schlechter und objektiv nicht schlechter als −0,50.
    - *Practical Sacrifice*: objektiv schwächer innerhalb eines vom Aggressivitätsprofil abhängigen Fensters (0,60–2,00), nicht verloren, und hoher praktischer Druck.
    - *Unsound Sacrifice*: alles andere.

@@ -134,6 +134,8 @@ export function classifySacrifice(input: {
   materialLoss: number;
   practical: PracticalFeatures;
   t: ClassifyThresholds;
+  /** score of the best move OTHER than the sacrifice (defaults to `best`) */
+  alternative?: Score | null;
 }): { classification: SacrificeClass; evalLossCp: number; reason: string } {
   const { score, best, practical, t } = input;
   const s = scoreToCp(score);
@@ -146,8 +148,17 @@ export function classifySacrifice(input: {
 
   if (score.type === 'mate' && score.value <= 0) return { classification: 'unsound', evalLossCp, reason: 'Führt laut Stockfish ins Matt.' };
   if (mates && evalLossCp <= t.brilliantMargin) return { classification: 'brilliant', evalLossCp, reason: `Erzwingt Matt in ${score.value}.` };
-  if (evalLossCp <= t.brilliantMargin && input.materialLoss >= 2 && stillDown && s > -50) {
-    return { classification: 'brilliant', evalLossCp, reason: 'Echtes Opfer (Material bleibt weg), objektiv gleichwertig zum besten Zug.' };
+  // Brilliant: a real piece/exchange sacrifice (material is lost even after all captures)
+  // that is the best or an equally good move – also when a combination wins it back later.
+  // Not brilliant if the position was already completely winning anyway.
+  // "Already winning" is judged by what the mover had WITHOUT the sacrifice.
+  const alt = input.alternative !== undefined ? (input.alternative ? scoreToCp(input.alternative) : -Infinity) : b;
+  if (evalLossCp <= t.brilliantMargin && input.materialLoss >= 2 && s > -50 && alt < 500) {
+    return {
+      classification: 'brilliant',
+      evalLossCp,
+      reason: stillDown ? 'Echtes Opfer (Material bleibt weg), objektiv gleichwertig zum besten Zug.' : 'Opfer als bester Zug – die Kombination gewinnt das Material zurück.',
+    };
   }
   if (evalLossCp <= t.soundMargin && s > -50) {
     return { classification: 'sound', evalLossCp, reason: stillDown ? 'Ausreichende objektive Kompensation.' : 'Material wird in der Hauptvariante zurückgewonnen.' };
