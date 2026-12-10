@@ -1,0 +1,38 @@
+{
+  "name": "schach-analyse",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Schach Analyse – browserbasierte Schachanalyse mit Stockfish 19 (WASM)",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "prepare-data": "node scripts/prepare-engine.mjs && node scripts/build-openings.mjs",
+    "dev": "npm run prepare-data && vite",
+    "build": "npm run prepare-data && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node scripts/build-openings.mjs && vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AENTierList/Chess.git"
+  },
+  "dependencies": {
+    "chess.js": "1.4.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.4",
+    "fake-indexeddb": "6.0.0",
+    "stockfish": "19.0.1",
+    "typescript": "5.6.3",
+    "vite": "5.4.11",
+    "vitest": "2.1.8"
+  }
+}

@@ -1,0 +1,81 @@
+import 'fake-indexeddb/auto';
+import { describe, expect, it } from 'vitest';
+import { loadBooks, loadSession, saveSession, saveGame, listGames, saveBook, getCachedSacrifice, putCachedSacrifice } from './repos';
+import { createTree, addMove } from '../chess/gameTree';
+import { compileBook, lookupBooks } from '../books/bookIndex';
+import { Chess } from 'chess.js';
+import { sanitizeSettings, DEFAULT_SETTINGS } from '../settings/settings';
+import type { SacrificeResult } from '../types';
+
+describe('IndexedDB persistence', () => {
+  it('saves and restores the session (reload)', async () => {
+    let tree = createTree();
+    const r = addMove(tree, tree.rootId, 'e4')!;
+    tree = r.tree;
+    await saveSession({ tree, currentId: r.nodeId, orientation: 'b', gameId: 'g1', hintsUsed: 2 });
+    const s = await loadSession();
+    expect(s?.currentId).toBe(r.nodeId);
+    expect(s?.tree.nodes[r.nodeId].san).toBe('e4');
+    expect(s?.hintsUsed).toBe(2);
+    expect(s?.orientation).toBe('b');
+  });
+
+  it('stores saved games with hint usage', async () => {
+    await saveGame({ id: 'a', name: 'Test', tree: createTree(), hintsUsed: 3, updatedAt: 1 });
+    await saveGame({ id: 'b', name: 'Neuer', tree: createTree(), hintsUsed: 0, updatedAt: 2 });
+    const games = await listGames();
+    expect(games.map((g) => g.id)).toEqual(['b', 'a']);
+    expect(games[1].hintsUsed).toBe(3);
+  });
+
+  it('seeds the default books once and keeps user changes', async () => {
+    const books = await loadBooks();
+    expect(books.map((b) => b.id)).toEqual(['main', 'gambit', 'trap']);
+    const trap = books.find((b) => b.id === 'trap')!;
+    await saveBook({ ...trap, lines: trap.lines.slice(1) });
+    const again = await loadBooks();
+    expect(again.find((b) => b.id === 'trap')!.lines.length).toBe(trap.lines.length - 1);
+  });
+
+  it('caches sacrifice analyses', async () => {
+    const r = { uci: 'd3h7', classification: 'sound' } as SacrificeResult;
+    await putCachedSacrifice('k', r);
+    expect((await getCachedSacrifice('k'))?.uci).toBe('d3h7');
+  });
+});
+
+describe('opening books', () => {
+  it('recognises book moves via transpositions', async () => {
+    const books = await loadBooks();
+    const compiled = books.map(compileBook);
+    // Nimzo-Indian main line reached through a different move order: 1.c4 e6 2.d4 Nf6 3.Nc3
+    const c = new Chess();
+    ['c4', 'e6', 'd4', 'Nf6', 'Nc3'].forEach((m) => c.move(m));
+    const moves = lookupBooks(compiled, books, c.fen());
+    expect(moves.map((m) => m.san)).toContain('Bb4');
+    expect(moves[0].books.some((b) => b.lines.includes('Nimzo-Indian'))).toBe(true);
+  });
+
+  it('applies manual weights (0 hides a move)', async () => {
+    const books = await loadBooks();
+    const c = new Chess();
+    const key = c.fen().split(' ').slice(0, 4).join(' ');
+    const main = books.find((b) => b.id === 'main')!;
+    const weighted = books.map((b) => (b.id === 'main' ? { ...main, weights: { [`${key}|e2e4`]: 0 } } : b)).filter((b) => b.id === 'main');
+    const moves = lookupBooks(weighted.map(compileBook), weighted, c.fen());
+    expect(moves.some((m) => m.uci === 'e2e4')).toBe(false);
+    expect(moves.some((m) => m.uci === 'd2d4')).toBe(true);
+  });
+});
+
+describe('settings', () => {
+  it('clamps invalid values and keeps defaults', () => {
+    const s = sanitizeSettings({ multipv: 99, hashMb: -5, arrowPriority: ['book'] as any, engineFlavor: 'x' as any });
+    expect(s.multipv).toBe(10);
+    expect(s.hashMb).toBe(1);
+    expect(s.engineFlavor).toBe('auto');
+    expect(s.arrowPriority[0]).toBe('book');
+    expect(s.arrowPriority).toHaveLength(DEFAULT_SETTINGS.arrowPriority.length);
+    expect(DEFAULT_SETTINGS.multipv).toBe(5);
+  });
+});

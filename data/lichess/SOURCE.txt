@@ -1,0 +1,5 @@
+Source:  https://github.com/lichess-org/chess-openings
+Commit:  48a8c0e733facfdc9a3723fe882e51ec28014074 (2026-11-20)
+Files:   a.tsv b.tsv c.tsv d.tsv e.tsv (unchanged)
+License: CC0 1.0 Universal (see COPYING.txt)
+Used only to identify and name openings. Not part of the custom opening books.

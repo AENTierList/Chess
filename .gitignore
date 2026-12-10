@@ -1,0 +1,9 @@
+node_modules/
+dist/
+# generated at build time from the pinned npm package stockfish@19.0.1
+public/engine/
+# generated at build time from data/lichess/*.tsv
+src/books/lichess/openings.json
+*.log
+.DS_Store
+.wrangler/
