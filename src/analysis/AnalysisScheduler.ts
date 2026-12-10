@@ -30,6 +30,8 @@ export interface AnalysisState {
   sacProgress: { checked: number; total: number };
   /** the sacrifice phase finished for the current position */
   sacDone: boolean;
+  /** shown when the engine had to fall back to a simpler build */
+  notice: string | null;
 }
 
 const initialState: AnalysisState = {
@@ -50,7 +52,22 @@ const initialState: AnalysisState = {
   sacrifices: [],
   sacProgress: { checked: 0, total: 0 },
   sacDone: false,
+  notice: null,
 };
+
+/** A search that produced no output at all after this long counts as hung. */
+const WATCHDOG_MS = 10000;
+const FALLBACK_KEY = 'schach-analyse.engineFallback';
+const NEXT_FLAVOR: Record<EngineFlavorId, EngineFlavorId | null> = { full: 'full-single', 'full-single': 'lite-single', 'lite-single': null };
+
+function storedFallback(): EngineFlavorId | null {
+  try {
+    const v = localStorage.getItem(FALLBACK_KEY);
+    return v === 'full-single' || v === 'lite-single' ? v : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Orchestrates the single Stockfish instance:
@@ -73,6 +90,7 @@ export class AnalysisScheduler {
   private lineCache = new Map<string, EngineLine[]>();
   private sacMemo = new Map<string, SacrificeResult>();
   private active = true;
+  private watchdog: ReturnType<typeof setTimeout> | null = null;
 
   constructor(settings: Settings) {
     this.settings = settings;
@@ -102,9 +120,12 @@ export class AnalysisScheduler {
 
   // ---- engine lifecycle ---------------------------------------------------------------
 
-  async startEngine() {
+  async startEngine(forced?: EngineFlavorId) {
     this.disposeEngine();
-    const flavor = chooseFlavor(this.settings.engineFlavor);
+    let flavor = forced ?? chooseFlavor(this.settings.engineFlavor);
+    // In automatic mode, remember a build that already hung on this device and skip it.
+    const fb = this.settings.engineFlavor === 'auto' ? storedFallback() : null;
+    if (!forced && fb && (flavor === 'full' || (flavor === 'full-single' && fb === 'lite-single'))) flavor = fb;
     this.set({ engineStatus: 'loading', error: null, loadProgress: null, flavor }, true);
     try {
       const loaded = await loadEngine(flavor, (p) => this.set({ loadProgress: p }));
@@ -140,10 +161,56 @@ export class AnalysisScheduler {
 
   private disposeEngine() {
     this.gen++;
+    this.clearWatchdog();
     this.engine?.quit();
     this.engine = null;
     this.loaded?.dispose();
     this.loaded = null;
+  }
+
+  private clearWatchdog() {
+    if (this.watchdog) clearTimeout(this.watchdog);
+    this.watchdog = null;
+  }
+
+  /** Arms the hang detector for a search of generation `gen`. */
+  private armWatchdog(gen: number) {
+    this.clearWatchdog();
+    this.watchdog = setTimeout(() => {
+      this.watchdog = null;
+      if (gen !== this.gen || !this.engine) return;
+      // Background tabs are throttled – only judge while the page is visible.
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        this.armWatchdog(gen);
+        return;
+      }
+      void this.fallBack();
+    }, WATCHDOG_MS);
+  }
+
+  /** The current build gave no output: switch to the next simpler one. */
+  private async fallBack() {
+    const cur = this.state.flavor;
+    const next = cur ? NEXT_FLAVOR[cur] : null;
+    if (!next) {
+      this.disposeEngine();
+      this.set({ engineStatus: 'error', searching: false, error: 'Stockfish liefert auf diesem Gerät keine Ergebnisse.' }, true);
+      return;
+    }
+    if (this.settings.engineFlavor === 'auto') {
+      try {
+        localStorage.setItem(FALLBACK_KEY, next);
+      } catch {
+        /* ignore */
+      }
+    }
+    const notice =
+      next === 'full-single'
+        ? 'Die Mehrkern-Engine hat auf diesem Gerät nicht geantwortet – es läuft jetzt die Einkern-Variante.'
+        : 'Die große Engine hat auf diesem Gerät nicht geantwortet – es läuft jetzt Stockfish 19 Lite (kleineres Netz).';
+    this.disposeEngine();
+    this.set({ notice }, true);
+    await this.startEngine(next);
   }
 
   async restartEngine() {
@@ -154,6 +221,12 @@ export class AnalysisScheduler {
     const prev = this.settings;
     this.settings = next;
     if (prev.engineFlavor !== next.engineFlavor) {
+      try {
+        localStorage.removeItem(FALLBACK_KEY); // explicit choice: forget the automatic fallback
+      } catch {
+        /* ignore */
+      }
+      this.set({ notice: null });
       await this.startEngine();
       return;
     }
@@ -254,6 +327,7 @@ export class AnalysisScheduler {
     let lastDepth = 0;
     const onInfo = (lines: EngineLine[]) => {
       if (gen !== this.gen) return;
+      this.clearWatchdog();
       // Only show complete, exact lines: drop bound-only updates of a line if we already have it.
       const merged = lines.filter((l) => !l.bound || !this.state.lines.some((o) => o.multipv === l.multipv));
       const byPv = new Map(this.state.linesFromCache ? [] : this.state.lines.map((l) => [l.multipv, l]));
@@ -280,7 +354,9 @@ export class AnalysisScheduler {
       }
     };
     this.set({ searching: true, phase: 'main' }, true);
+    this.armWatchdog(gen);
     const r = await engine.search(main, onInfo);
+    if (gen === this.gen) this.clearWatchdog();
     if (gen !== this.gen || r.cancelled) return;
     if (!sacStarted) {
       sacStarted = true;

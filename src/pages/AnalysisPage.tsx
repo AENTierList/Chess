@@ -176,9 +176,9 @@ export function AnalysisPage() {
 
       <main className="sheet">
         <header className="sheet-head">
-          <h1 className="opening-title" title="Eröffnungsname aus der Lichess-Opening-Library">
-            {opening && <span className="eco">{opening.eco}</span>}
-            {opening ? opening.name : openingTitle}
+          <h1 className="opening-title" title={visible ? 'Eröffnungsname aus der Lichess-Opening-Library' : undefined}>
+            {visible && opening && <span className="eco">{opening.eco}</span>}
+            {visible ? (opening ? opening.name : openingTitle) : 'Notation'}
           </h1>
           <button className="icon-btn ghost-icon" onClick={game.forward} aria-label="Zug vor" title="Zug vor (→)" disabled={!game.current.children.length}>›</button>
           <button className="icon-btn ghost-icon burger" onClick={() => setDialog('menu')} aria-label="Menü und Einstellungen" title="Menü">
@@ -186,11 +186,14 @@ export function AnalysisPage() {
           </button>
         </header>
 
-        <div className="sheet-scroll">
+        <div className="sheet-moves">
           <MoveList tree={game.tree} currentId={game.currentId} onSelect={game.goTo} onDelete={game.deleteVariation} onPromote={game.promote} />
+        </div>
 
+        <div className="sheet-fixed">
           {gameOverText && !visible && <div className="gameover">{gameOverText}</div>}
           {bookError && <div className="error small">{bookError}</div>}
+          {an.notice && visible && <div className="notice small">{an.notice}</div>}
 
           {visible && (
             <EvalSummary
@@ -244,14 +247,14 @@ export function AnalysisPage() {
       <nav className="bottombar" aria-label="Aktionen">
         <button onClick={() => setDialog('game')}>Game</button>
         <button onClick={game.flip}>Rotate Board</button>
-        <button onClick={game.back} disabled={!game.current.parent}>Takeback</button>
+        <button onClick={() => game.deleteVariation(game.currentId)} disabled={!game.current.parent} title="Letzten Zug löschen">Takeback</button>
         <button
           className={'hold-btn' + (holding ? ' holding' : '') + (settings.analysisOn ? ' always' : '')}
           disabled={settings.analysisOn || (hintBlocked && !holding)}
           title={settings.analysisOn ? 'Analyse ist eingeschaltet – Züge werden schon gezeigt' : hintBlocked ? 'Hint-Limit für diese Partie erreicht' : 'Gedrückt halten, um die Analyse einzublenden'}
           {...holdHandlers}
         >
-          Reveal Moves
+          Save
           {settings.hintLimit > 0 && !settings.analysisOn && <span className="badge">{game.hintsUsed}/{settings.hintLimit}</span>}
         </button>
       </nav>
@@ -278,9 +281,10 @@ export function AnalysisPage() {
             <button className={'toggle ' + (settings.analysisOn ? 'on' : 'off')} aria-pressed={settings.analysisOn} onClick={() => update({ analysisOn: !settings.analysisOn })}>
               ANALYSIS {settings.analysisOn ? 'ON' : 'OFF'}
             </button>
-            <p className="muted small">ON: Pfeile, Bewertung und Varianten immer sichtbar. OFF: nur solange „Reveal Moves“ gedrückt gehalten wird.</p>
+            <p className="muted small">ON: Pfeile, Bewertung und Varianten immer sichtbar. OFF: nur solange „Save“ gedrückt gehalten wird.</p>
             <button className="menu-item" onClick={() => setDialog('settings')}>Einstellungen</button>
             <button className="menu-item" onClick={() => setDialog('books')}>Eröffnungsbücher</button>
+            {an.notice && <p className="notice small">{an.notice}</p>}
             <div className="menu-row">
               <span className="muted small grow">{engineStatus || 'Engine startet …'}</span>
               {an.engineStatus === 'error' ? (

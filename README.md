@@ -14,11 +14,12 @@ Browserbasierte Schachanalyse mit **Stockfish 19 (WebAssembly)**, MultiPV, farbi
 | Stockfish 19 WASM im Web Worker, UCI, Threads/Hash/MultiPV (1–10, Standard 5), Tiefe/Zeit/unbegrenzt | ✅ |
 | Evaluation Bar (Weiß-Perspektive, Matt `M3`/`-M2`, folgt der Brettdrehung) | ✅ |
 | MultiPV-Kandidaten mit Bewertung, Hauptvariante, Tags und SVG-Pfeilen | ✅ |
-| Handy-Layout: Brett oben, Notation darunter, untere Leiste `Game` · `Rotate Board` · `Takeback` · `Reveal Moves`, Menü (☰) für Analyse-Schalter, Einstellungen und Bücher; als Web-App zum Startbildschirm hinzufügbar | ✅ |
-| `ANALYSIS ON/OFF` im Menü (blendet Pfeile, Bewertung und Infos komplett aus) | ✅ |
+| Handy-Layout: Brett oben, Notation darunter, untere Leiste `Game` · `Rotate Board` · `Takeback` (löscht den letzten Zug) · `Save`, Menü (☰) für Analyse-Schalter, Einstellungen und Bücher; als Web-App zum Startbildschirm hinzufügbar | ✅ |
+| `ANALYSIS ON/OFF` im Menü (blendet Pfeile, Bewertung, Eröffnungsname und Infos komplett aus) | ✅ |
+| Engine-Watchdog: liefert eine Suche 10 s lang keine Ausgabe (z. B. Mehrkern-WASM auf manchen Handys), wird automatisch auf Einkern bzw. Lite umgeschaltet und das Gerät gemerkt | ✅ |
 | Bewertungsblock: Balken, Zahl aus Sicht der unten stehenden Seite, Einschätzung in Worten (ausgeglichen … steht auf Gewinn, Matt in N) | ✅ |
 | Charakter des letzten Zugs (Offensiv, Defensiv, Positionell, Abtausch, Opfer, Matt) – regelbasiert aus Schach, Material nach Schlagabtausch, neuen und parierten Drohungen | ✅ |
-| `Reveal Moves`-Button (früher „Save“; nur Gedrückthalten, sofortiges Ausblenden beim Loslassen, Hint-Zähler und -Limit pro Partie) | ✅ |
+| `Save`-Button (nur Gedrückthalten, sofortiges Ausblenden beim Loslassen, Hint-Zähler und -Limit pro Partie) | ✅ |
 | Opfererkennung außerhalb der MultiPV-Liste mit Widerlegungsprüfung und Klassifizierung | ✅ |
 | Spielstil-Profil (Aggressivität, Bauernopfer) – beeinflusst nur die praktische Einstufung | ✅ |
 | Eröffnungsbücher (Main, Gambit, Trap), mehrere Bücher, Gewichtung, eigene Varianten, PGN-Import, Transpositionen | ✅ |
@@ -137,7 +138,7 @@ Einstellungen liegen in `localStorage`. Sitzung, Partien, Bücher und der Opfer-
 
 - **Dieses Projekt:** GPL-3.0-or-later (siehe `LICENSE`), da Stockfish (GPLv3) mit ausgeliefert wird.
 - **Stockfish 19 / stockfish.js:** GPLv3, © The Stockfish developers (siehe [AUTHORS](https://github.com/official-stockfish/Stockfish/blob/sf_19/AUTHORS)). Die Lizenz wird zusätzlich unter `/engine/sf-19.0.1/COPYING.txt` ausgeliefert. Quellcode: [official-stockfish/Stockfish@sf_19](https://github.com/official-stockfish/Stockfish/tree/sf_19) und [nmrugg/stockfish.js v19.0.1](https://github.com/nmrugg/stockfish.js). Die Engine ist unverändert.
-- **Figuren „cburnett“:** Colin M.L. Burnett, GPLv2+ (über lichess-org/lila).
+- **Figuren:** vom Projektinhaber bereitgestellter PNG-Satz (`src/assets/pieces/`, Benennung W/B + K/Q/R/B/N/P).
 - **Lichess chess-openings:** CC0 1.0 (`data/lichess/COPYING.txt`, Commit in `data/lichess/SOURCE.txt`).
 - **chess.js** (BSD-2-Clause), **React** (MIT).
 
