@@ -57,11 +57,17 @@ label.btn { display: inline-flex; align-items: center; }
 /* ---------- layout (mobile first: board, notation sheet, bottom bar) ---------- */
 :root { --col: min(100vw, 560px); --bar-h: 58px; }
 .app {
-  height: 100%; width: var(--col); margin: 0 auto;
-  /* Keep clear of the iPhone status bar / notch and the home indicator. */
-  padding-top: env(safe-area-inset-top);
+  /* Pinned to the real screen edges: on iOS home-screen apps percentage heights can come
+     out shorter than the screen (leaving a band at the bottom), fixed edges cannot. */
+  position: fixed; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto; width: var(--col);
+  /* Keep clear of the status bar / notch. When there is an inset, add a little extra room
+     because iOS draws a soft fade under the status bar. */
+  --top-gap: calc(env(safe-area-inset-top) + min(env(safe-area-inset-top), 14px));
+  --bottom-gap: max(0px, calc(env(safe-area-inset-bottom) - 12px));
+  padding-top: var(--top-gap);
+  background: var(--bg);
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); overflow: hidden;
-  --safe-y: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
+  --safe-y: calc(var(--top-gap) + var(--bottom-gap));
   --board: min(var(--col), calc(100vh - var(--bar-h) - 230px - var(--safe-y)));
   --board: max(240px, min(var(--col), calc(100dvh - var(--bar-h) - 230px - var(--safe-y))));
 }
@@ -71,15 +77,20 @@ label.btn { display: inline-flex; align-items: center; }
 
 .sheet { min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); }
 .sheet-head { display: flex; align-items: center; gap: 4px; padding: 8px 6px 4px 14px; }
-.opening-title { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.opening-title .eco { font-size: 13px; }
+.opening-title { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; line-height: 1.25; }
+.opening-title.wrap { white-space: normal; }
+.opening-title .eco { font-size: .78em; }
+.book-hints { display: flex; flex-direction: column; gap: 3px; font-size: 11px; line-height: 1.35; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; }
+.book-hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; background: none; border: none; padding: 0; text-align: left; color: inherit; cursor: pointer; font-size: inherit; }
+.book-hint.open { display: block; }
+.book-hint .san { font-weight: 700; margin-right: 4px; }
 .ghost-icon { background: transparent; border-color: transparent; font-size: 22px; line-height: 1; min-width: 40px; min-height: 40px; }
 .burger { display: inline-flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; }
 .burger span { display: block; width: 20px; height: 2px; background: var(--text); border-radius: 1px; }
-.sheet-moves { flex: 1 1 auto; min-height: 58px; overflow-y: auto; padding: 0 14px 6px; overscroll-behavior: contain; }
+.sheet-moves { flex: 1 1 auto; min-height: 44px; overflow-y: auto; padding: 0 14px 6px; overscroll-behavior: contain; }
 .sheet-moves .movelist-wrap { flex: none; }
 .sheet-moves .movelist { overflow: visible; font-size: 15px; padding-bottom: 0; }
-.sheet-fixed { flex: none; padding: 0 14px 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sheet-fixed { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .sheet-fixed .notice { margin: 0; }
 .details .analysis-sections { max-height: 34dvh; overflow-y: auto; overscroll-behavior: contain; }
 .gameover { padding: 8px 10px; background: rgba(229, 96, 107, .12); color: #f3b2b7; font-weight: 600; border-radius: 6px; }
@@ -104,7 +115,7 @@ label.btn { display: inline-flex; align-items: center; }
 
 .bottombar {
   display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg-2); border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--bottom-gap);
 }
 .bottombar button { touch-action: manipulation;
   height: var(--bar-h); background: none; border: none; border-radius: 0; color: var(--text); cursor: pointer;

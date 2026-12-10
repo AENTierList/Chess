@@ -4,6 +4,7 @@ import { Board } from '../components/board/Board';
 import { ArrowOverlay } from '../components/arrows/ArrowOverlay';
 import { EvalSummary } from '../components/analysis/EvalSummary';
 import { Modal } from '../components/Modal';
+import { FitTitle } from '../components/FitTitle';
 import { EngineLines, type LineView } from '../components/analysis/EngineLines';
 import { SacrificePanel } from '../components/analysis/SacrificePanel';
 import { MoveList } from '../components/MoveList';
@@ -34,6 +35,7 @@ export function AnalysisPage() {
   const [dialog, setDialog] = useState<DialogName>(null);
   const [opening, setOpening] = useState<OpeningName | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [openHint, setOpenHint] = useState<string | null>(null);
 
   const fen = game.current.fen;
   const turn = sideToMove(fen);
@@ -182,10 +184,13 @@ export function AnalysisPage() {
 
       <main className="sheet">
         <header className="sheet-head">
-          <h1 className="opening-title" title={visible ? 'Eröffnungsname aus der Lichess-Opening-Library' : undefined}>
-            {visible && opening && <span className="eco">{opening.eco}</span>}
+          <FitTitle
+            title={visible ? 'Eröffnungsname aus der Lichess-Opening-Library' : undefined}
+            textKey={visible ? (opening ? `${opening.eco} ${opening.name}` : openingTitle) : 'Notation'}
+          >
+            {visible && opening && <span className="eco">{opening.eco} </span>}
             {visible ? (opening ? opening.name : openingTitle) : 'Notation'}
-          </h1>
+          </FitTitle>
           <button className="icon-btn ghost-icon" onClick={game.forward} aria-label="Zug vor" title="Zug vor (→)" disabled={!game.current.children.length}>›</button>
           <button className="icon-btn ghost-icon burger" onClick={() => setDialog('menu')} aria-label="Menü und Einstellungen" title="Menü">
             <span /><span /><span />
@@ -212,6 +217,21 @@ export function AnalysisPage() {
               lastSan={game.current.san || null}
               status={engineStatus}
             />
+          )}
+
+          {visible && bookMoves.length > 1 && (
+            <div className="book-hints" aria-label="Buchzüge und ihre Eröffnungen">
+              {bookMoves.map((b) => {
+                const names = [...new Set(b.books.flatMap((x) => x.lines))];
+                const open = openHint === b.uci;
+                return (
+                  <button key={b.uci} className={'book-hint' + (open ? ' open' : '')} onClick={() => setOpenHint(open ? null : b.uci)} title={names.join(', ')}>
+                    <span className="san" style={{ color: settings.arrowColors.book }}>{b.san}</span>
+                    {names.join(', ')}
+                  </button>
+                );
+              })}
+            </div>
           )}
 
           {settings.analysisOn && (
