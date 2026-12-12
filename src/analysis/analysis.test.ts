@@ -145,6 +145,9 @@ describe('tags and arrows', () => {
     expect(arrows).toHaveLength(3);
     const a = arrows.find((x) => x.uci === 'c7c5')!;
     const b = arrows.find((x) => x.uci === 'c7c6')!;
+    // plain candidates are drawn thinner and fainter than real recommendations
+    expect(b.width).toBeLessThan(a.width / 2);
+    expect(b.opacity).toBeLessThan(a.opacity / 2);
     expect(a.points[0].x).not.toBeCloseTo(b.points[0].x, 2);
     // knight arrow is an L (3 points); best arrow is drawn last (on top)
     expect(arrows.find((x) => x.uci === 'g8f6')!.points).toHaveLength(3);

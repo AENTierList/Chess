@@ -91,8 +91,11 @@ export function layoutArrows(specs: ArrowSpec[], orientation: Color): ArrowGeome
         p.y += ny * lateral;
       }
     }
-    const width = Math.max(0.07, 0.2 - (s.rank - 1) * 0.025);
-    result.push({ ...s, points, width, headSize: width * 2.4, opacity: Math.max(0.45, 0.95 - (s.rank - 1) * 0.08) });
+    // Plain engine candidates are only a hint: thin and faint, so they do not look like advice.
+    const faint = s.kind === 'candidate';
+    const width = faint ? 0.095 : Math.max(0.07, 0.2 - (s.rank - 1) * 0.025);
+    const opacity = faint ? 0.45 : Math.max(0.45, 0.95 - (s.rank - 1) * 0.08);
+    result.push({ ...s, points, width, headSize: width * 2.4, opacity });
   }
   // Draw least important first so the best arrows end up on top.
   return result.sort((a, b) => b.rank - a.rank);

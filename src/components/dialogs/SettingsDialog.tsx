@@ -119,7 +119,7 @@ export function SettingsDialog({ settings: s, update, engine, onRestartEngine, o
             <input type="checkbox" checked={s.showSacrificeArrows} onChange={(e) => update({ showSacrificeArrows: e.target.checked })} /> Pfeile für Opfer außerhalb der MultiPV
           </label>
           <label className="check">
-            <input type="checkbox" checked={s.showBookArrows} onChange={(e) => update({ showBookArrows: e.target.checked })} /> Buchpfeile
+            <input type="checkbox" checked={s.showBookArrows} onChange={(e) => update({ showBookArrows: e.target.checked })} /> Buchpfeile (in Buchstellungen nur Buchzüge)
           </label>
           <label className="check">
             <input type="checkbox" checked={s.showCoordinates} onChange={(e) => update({ showCoordinates: e.target.checked })} /> Koordinaten

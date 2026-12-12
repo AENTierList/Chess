@@ -170,12 +170,15 @@ export function AnalysisPage() {
         specs.push({ uci: b.uci, kind: 'book', color: settings.arrowColors.book, rank: rank++ });
       }
     }
+    // While the position is in the book, only book moves are shown (owner's preference).
+    const bookOnly = settings.showBookArrows && bookMoves.length > 0;
+    const shown = bookOnly ? specs.filter((s) => bookMoves.some((b) => b.uci === s.uci)) : specs;
     // Draw by priority: the kind that ranks higher in the user's list gets the stronger arrow.
     const prio = (k: ArrowSpec['kind']) => {
       const i = settings.arrowPriority.indexOf(k);
       return i < 0 ? 99 : i;
     };
-    const ordered = specs.map((s, i) => ({ s, i })).sort((a, b) => prio(a.s.kind) - prio(b.s.kind) || a.i - b.i).map(({ s }, i) => ({ ...s, rank: i + 1 }));
+    const ordered = shown.map((s, i) => ({ s, i })).sort((a, b) => prio(a.s.kind) - prio(b.s.kind) || a.i - b.i).map(({ s }, i) => ({ ...s, rank: i + 1 }));
     return layoutArrows(ordered, game.orientation);
   }, [visible, settings, lineViews, sacrifices, lines, bookMoves, game.orientation]);
 
