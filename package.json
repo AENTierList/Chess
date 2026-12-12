@@ -9,11 +9,11 @@
     "node": ">=20"
   },
   "scripts": {
-    "prepare-data": "node scripts/prepare-engine.mjs && node scripts/build-openings.mjs",
+    "prepare-data": "node scripts/prepare-engine.mjs && node scripts/build-openings.mjs && node scripts/build-books.mjs",
     "dev": "npm run prepare-data && vite",
     "build": "npm run prepare-data && tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node scripts/build-openings.mjs && vitest run",
+    "test": "node scripts/build-openings.mjs && node scripts/build-books.mjs && vitest run",
     "typecheck": "tsc --noEmit"
   },
   "repository": {

@@ -1,6 +1,7 @@
-import { parseGame, splitGames } from '../chess/pgn';
 import { positionKey } from '../chess/position';
 import type { BookMoveInfo } from '../types';
+import { compileLine, type CompiledLine } from './compileLine';
+import precompiled from './compiled.json';
 import { DEFAULT_BOOKS } from './defaultBooks';
 
 /**
@@ -41,26 +42,35 @@ export interface CompiledBook {
   errors: { line: string; message: string }[];
 }
 
+// Playing through the large default repertoires takes seconds, so they are compiled at build
+// time (scripts/build-books.mjs, same order as DEFAULT_BOOKS). Everything else, such as lines
+// added by the user, is compiled here once per text.
+const cache = new Map<string, CompiledLine>();
+const cacheKey = (color: string, pgn: string) => `${color}|${pgn}`;
+DEFAULT_BOOKS.flatMap((b) => b.lines).forEach((l, i) => {
+  cache.set(cacheKey(l.color, l.pgn), (precompiled as unknown as CompiledLine[])[i]);
+});
+
+function compiledLine(line: BookLine): CompiledLine {
+  const key = cacheKey(line.color, line.pgn);
+  let c = cache.get(key);
+  if (!c) cache.set(key, (c = compileLine(line.pgn, line.color)));
+  return c;
+}
+
 export function compileBook(book: Book): CompiledBook {
   const positions = new Map<string, Map<string, CompiledEntry>>();
   const errors: CompiledBook['errors'] = [];
   for (const line of book.lines) {
-    for (const gameText of splitGames(line.pgn)) {
-      const { tree, errors: errs } = parseGame(gameText);
-      for (const e of errs) errors.push({ line: line.name, message: `${e.message} nach "${e.context}"` });
-      for (const node of Object.values(tree.nodes)) {
-        if (node.parent === null) continue;
-        const parent = tree.nodes[node.parent];
-        // Only the repertoire side's moves are book moves; the opponent's moves just lead there.
-        if (parent.fen.split(' ')[1] !== line.color) continue;
-        const key = positionKey(parent.fen);
-        let moves = positions.get(key);
-        if (!moves) positions.set(key, (moves = new Map()));
-        let entry = moves.get(node.uci);
-        if (!entry) moves.set(node.uci, (entry = { uci: node.uci, san: node.san, count: 0, lines: new Set() }));
-        entry.count++;
-        entry.lines.add(line.name);
-      }
+    const c = compiledLine(line);
+    for (const message of c.errors) errors.push({ line: line.name, message });
+    for (const [key, uci, san, count] of c.moves) {
+      let moves = positions.get(key);
+      if (!moves) positions.set(key, (moves = new Map()));
+      let entry = moves.get(uci);
+      if (!entry) moves.set(uci, (entry = { uci, san, count: 0, lines: new Set() }));
+      entry.count += count;
+      entry.lines.add(line.name);
     }
   }
   return { id: book.id, name: book.name, positions, errors };

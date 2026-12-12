@@ -128,7 +128,7 @@ function BookEditor({ book, compiled, fen, upsert, setMsg }: { book: Book; compi
           <li key={l.id}>
             <span className={`dot ${l.color}`} title={l.color === 'w' ? 'Weiß' : 'Schwarz'} />
             <span className="grow">{l.name}</span>
-            <span className="muted small">{l.source === 'default' ? 'Briefing' : 'eigene'}</span>
+            <span className="muted small">{l.source === 'default' ? 'Standard' : 'eigene'}</span>
             <button className="icon-btn danger" aria-label="Linie entfernen" onClick={() => confirm(`Linie "${l.name}" entfernen?`) && upsert({ ...book, lines: book.lines.filter((x) => x.id !== l.id) })}>✕</button>
           </li>
         ))}

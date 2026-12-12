@@ -1,5 +1,5 @@
 import { START_FEN, checkFen } from './position';
-import { addMove, createTree, type GameTree, type GameNode } from './gameTree';
+import { addMoveInPlace, createTree, type GameTree, type GameNode } from './gameTree';
 
 /**
  * PGN support with full recursive variations (RAV), comments, NAGs and multi-game files.
@@ -69,7 +69,7 @@ export function parseGame(text: string): ParsedGame {
     if (!r.ok) return { tree: createTree(START_FEN, headers), errors: [{ message: `Ungültige FEN im Header: ${r.error}`, token: headers.FEN, context: '' }] };
     startFen = r.fen;
   }
-  let tree = createTree(startFen, headers);
+  const tree = createTree(startFen, headers);
   const errors: PgnParseError[] = [];
   const tokens = movetext.match(TOKEN_RE) ?? [];
 
@@ -84,7 +84,7 @@ export function parseGame(text: string): ParsedGame {
       if (!skipping && cur !== tree.rootId) {
         const node = tree.nodes[cur];
         const comment = raw.slice(1, -1).trim();
-        tree = { ...tree, nodes: { ...tree.nodes, [cur]: { ...node, comment: node.comment ? `${node.comment} ${comment}` : comment } } };
+        tree.nodes[cur] = { ...node, comment: node.comment ? `${node.comment} ${comment}` : comment };
       }
       continue;
     }
@@ -110,14 +110,13 @@ export function parseGame(text: string): ParsedGame {
     if (skipping) continue;
     const san = cleanSan(raw);
     if (!san) continue;
-    const r = addMove(tree, cur, san);
-    if (!r) {
+    const added = addMoveInPlace(tree, cur, san);
+    if (added === null) {
       errors.push({ message: `Illegaler oder unbekannter Zug "${raw}"`, token: raw, context: sanPath(tree, cur) });
       skipping = true;
       continue;
     }
-    tree = r.tree;
-    cur = r.nodeId;
+    cur = added;
   }
   return { tree, errors };
 }

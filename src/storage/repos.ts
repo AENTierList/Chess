@@ -1,5 +1,6 @@
 import type { GameTree } from '../chess/gameTree';
 import { defaultBooks, type Book } from '../books/bookIndex';
+import { MAIN_BOOK_VERSION } from '../books/defaultBooks';
 import type { SacrificeResult } from '../types';
 import { idbDelete, idbGet, idbGetAll, idbKeys, idbPut } from './db';
 
@@ -40,6 +41,14 @@ export async function loadBooks(): Promise<Book[]> {
   if (!seeded) {
     for (const b of defaultBooks()) await idbPut('books', b);
     await idbPut('meta', true, 'booksSeeded');
+    await idbPut('meta', MAIN_BOOK_VERSION, 'mainBookVersion');
+  } else if (((await idbGet<number>('meta', 'mainBookVersion')) ?? 1) < MAIN_BOOK_VERSION) {
+    // The default repertoire changed: swap the default lines, keep the user's own lines and weights.
+    const fresh = defaultBooks().find((b) => b.id === 'main')!;
+    const old = await idbGet<Book>('books', 'main');
+    const own = old?.lines.filter((l) => l.source === 'user') ?? [];
+    await idbPut('books', { ...fresh, weights: old?.weights ?? {}, lines: [...fresh.lines, ...own] });
+    await idbPut('meta', MAIN_BOOK_VERSION, 'mainBookVersion');
   }
   const books = await idbGetAll<Book>('books');
   const order = ['main', 'gambit', 'trap'];

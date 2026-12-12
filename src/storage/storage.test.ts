@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { loadBooks, loadSession, saveSession, saveGame, listGames, saveBook, getCachedSacrifice, putCachedSacrifice } from './repos';
+import { idbPut } from './db';
 import { createTree, addMove } from '../chess/gameTree';
 import { compileBook, lookupBooks } from '../books/bookIndex';
 import { Chess } from 'chess.js';
@@ -35,6 +36,20 @@ describe('IndexedDB persistence', () => {
     await saveBook({ ...trap, lines: trap.lines.slice(1) });
     const again = await loadBooks();
     expect(again.find((b) => b.id === 'trap')!.lines.length).toBe(trap.lines.length - 1);
+  });
+
+  it('updates an existing Main Book once and keeps own lines and weights', async () => {
+    const main = (await loadBooks()).find((b) => b.id === 'main')!;
+    const line = (id: string, name: string, source: 'default' | 'user') => ({ id, name, color: 'w' as const, pgn: '1. e4 e5 2. Nc3', source });
+    await saveBook({ ...main, weights: { k: 7 }, lines: [line('main-1', 'Vienna', 'default'), line('lx', 'Meine', 'user')] });
+    await idbPut('meta', undefined, 'mainBookVersion');
+    const updated = (await loadBooks()).find((b) => b.id === 'main')!;
+    expect(updated.lines.map((l) => l.name)).toEqual(['Hammer Repertoire', 'Hyperaccelerated Dragon', 'Nimzo-Indian', 'Semi-Slav', 'Meine']);
+    expect(updated.weights).toEqual({ k: 7 });
+    // Later changes by the user are not overwritten again.
+    await saveBook({ ...updated, lines: updated.lines.slice(1, 4) });
+    expect((await loadBooks()).find((b) => b.id === 'main')!.lines).toHaveLength(3);
+    await saveBook(main);
   });
 
   it('caches sacrifice analyses', async () => {
@@ -76,15 +91,17 @@ describe('opening books', () => {
       moves.forEach((m) => c.move(m));
       return lookupBooks(compiled, main, c.fen()).map((m) => m.uci);
     };
-    // Start position, White to move: Vienna (White) gives 1.e4; Nimzo-Indian and
-    // Accelerated Dragon are Black repertoires, so 1.d4 is not offered.
-    expect(at()).toEqual(['e2e4']);
-    // After 1.e4 Black is to move: the Accelerated Dragon (Black) offers 1...c5, while
-    // 1...e5 only appears in the White Vienna repertoire and is therefore not a book move.
+    // Start position, White to move: the Hammer Repertoire (White) gives 1.e4 and 1.Nf3;
+    // Nimzo-Indian and Semi-Slav are Black repertoires, so 1.d4 is not offered.
+    expect(at()).toEqual(['e2e4', 'g1f3']);
+    // After 1.e4 Black is to move: the Hyperaccelerated Dragon (Black) offers 1...c5, while
+    // 1...e5 only appears in the White Hammer Repertoire and is therefore not a book move.
     expect(at('e4')).toContain('c7c5');
     expect(at('e4')).not.toContain('e7e5');
-    // After 1.e4 e5 White is to move again: Vienna's 2.Nc3.
-    expect(at('e4', 'e5')).toContain('b1c3');
+    // After 1.e4 e5 White is to move again: 2.Nf3, and no longer the Vienna's 2.Nc3.
+    expect(at('e4', 'e5')).toEqual(['g1f3']);
+    expect(at('e4', 'c5', 'Nf3')).toEqual(['g7g6', 'b8c6']);
+    expect(at('d4').sort()).toEqual(['d7d5', 'g8f6']);
   });
 });
 

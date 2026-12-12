@@ -4,6 +4,8 @@ dist/
 public/engine/
 # generated at build time from data/lichess/*.tsv
 src/books/lichess/openings.json
+# generated at build time from src/books/defaultBooks.ts
+src/books/compiled.json
 *.log
 .DS_Store
 .wrangler/

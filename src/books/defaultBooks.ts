@@ -1,6 +1,17 @@
-// The user's predefined opening repertoire, taken verbatim from the project briefing.
-// Do not edit moves here: these strings are the source of truth and are seeded into
-// IndexedDB on first start. Users can add/remove lines in the app afterwards.
+import hammer from './pgn/hammer-repertoire.pgn?raw';
+import hyperDragon from './pgn/hyperaccelerated-dragon.pgn?raw';
+import nimzo from './pgn/nimzo-indian.pgn?raw';
+import semiSlav from './pgn/semi-slav.pgn?raw';
+
+// The user's predefined opening repertoire, taken over verbatim.
+// Do not edit moves here or in pgn/*.pgn: these strings are the source of truth and are
+// seeded into IndexedDB on first start. Users can add/remove lines in the app afterwards.
+
+/**
+ * Raise this when the default lines of the Main Book change: existing installations then get
+ * the new default lines once (see loadBooks). Lines added by the user are kept.
+ */
+export const MAIN_BOOK_VERSION = 2;
 
 export interface DefaultLine {
   name: string;
@@ -20,21 +31,10 @@ export const DEFAULT_BOOKS: DefaultBook[] = [
     id: 'main',
     name: 'Main Book',
     lines: [
-      {
-        name: 'Accelerated Dragon',
-        color: 'b',
-        pgn: String.raw`1. e4 c5 2. Nf3  (2. Nc3  d6 3. f4  (3. g3  g6 4. Bg2 Bg7 5. d3 Nc6)  (3. d4  cxd4 4. Qxd4 Nc6 5. Qd2 g6 6. b3 Bh6 7. f4 Nf6 8. Bb2 O-O 9. O-O-O a5)  (3. Nf3  a6) g6 4. Nf3 Bg7 5. Bb5+  (5. Bc4  Nc6) Bd7)  (2. c3  d5 3. exd5 Nf6 4. d4  (4. Bb5+  Nbd7) Nxd5 5. Nf3 cxd4 6. cxd4 g6)  (2. d4  cxd4 3. c3 dxc3 4. Nxc3 Nc6 5. Nf3 e6 6. Bc4 Bb4 7. O-O Nge7) Nc6 3. d4  (3. Bb5  d6 4. O-O  (4. Bxc6+  bxc6 5. O-O e5 6. c3 f5)  (4. d4  cxd4 5. Qxd4 Bd7 6. Bxc6 bxc6)  (4. c3  Nf6) Bd7 5. Re1  (5. c3  Nf6 6. Re1 a6 7. Bf1  (7. Bxc6  Bxc6 8. d4 Bxe4 9. Bg5 d5)  (7. Ba4  b5 8. Bc2 Bg4) Bg4 8. h3  (8. d4  cxd4 9. cxd4 d5 10. e5 Ng8) Bxf3 9. Qxf3 g6 10. d3  (10. Qd1  Bh6) Bg7 11. Be3  (11. Nd2  O-O) O-O 12. Nd2 Nd7 13. Qd1 b5) Nf6 6. c3  (6. h3  a6 7. Bf1 g6 8. c3 Bg7 9. d4 cxd4 10. cxd4 d5 11. e5 Ne4))  (3. Nc3  d6 4. d4 cxd4 5. Nxd4 Nf6 6. Bg5 Bd7)  (3. c3  d5 4. exd5 Qxd5 5. d4 Bf5 6. Be3 cxd4)  (3. Bc4  e6 4. O-O d5) cxd4 4. Nxd4 g6 5. c4  (5. Nc3  Bg7 6. Be3 Nf6 7. Bc4  (7. Nxc6  bxc6 8. e5 Ng8 9. Bd4 Qa5 10. Bc4  (10. f4  Nh6 11. e6 f6) Bxe5 11. O-O Nf6 12. Re1 d6) O-O 8. Bb3 a5 9. O-O  (9. a4  Ng4) d6 10. h3 Nxd4 11. Bxd4 Bd7) Nf6 6. Nc3 d6 7. Be2  (7. f3  Bg7 8. Be3 O-O 9. Qd2 Nxd4 10. Bxd4 Be6) Nxd4 8. Qxd4 Bg7 9. Be3  (9. O-O  O-O 10. Qd3 a5 11. Be3 a4) O-O 10. Qd2  (10. Qd3  a5 11. O-O) a5 11. O-O a4 12. Bd4 Qa5`,
-      },
-      {
-        name: 'Vienna',
-        color: 'w',
-        pgn: String.raw`1. e4 e5 2. Nc3 Nf6  (2... Nc6  3. Nf3 Nf6 4. h3 Bb4  (4... d5  5. exd5 Nxd5 6. Bb5 Nxc3 7. bxc3 Bd6 8. O-O O-O 9. Re1 Qf6  (9... Re8  10. d4) 10. d4)  (4... Bc5  5. Nxe5 Nxe5 6. d4)  (4... g6  5. d4 exd4 6. Nxd4) 5. Nd5 Bc5  (5... Nxd5  6. exd5 e4 7. dxc6 exf3 8. Qxf3) 6. c3)  (2... Bc5  3. Nf3) 3. d4 exd4 4. Qxd4 Nc6 5. Qd3 Bb4  (5... Bc5  6. Bf4 d6  (6... O-O  7. O-O-O) 7. Qd2 Be6  (7... O-O  8. O-O-O) 8. O-O-O)  (5... d5  6. Bf4 d4 7. Nb5 Bb4+ 8. c3 dxc3 9. Qxd8+ Kxd8 10. bxc3 Ba5 11. a3) 6. Bd2 O-O 7. O-O-O Re8  (7... d6  8. Nge2 Re8 9. Bg5 h6 10. Bxf6 Qxf6 11. Nd5 Qd8 12. Nxb4 Nxb4 13. Qd2 a5  (13... Nc6  14. Nc3) 14. a3 Nc6 15. Nc3 Be6 16. f4) 8. Nge2 d6  (8... Ne5  9. Qg3)`,
-      },
-      {
-        name: 'Nimzo-Indian',
-        color: 'b',
-        pgn: String.raw`1. d4 Nf6 2. c4  (2. Nf3  d5 3. c4  (3. Bf4  c5 4. e3 cxd4 5. exd4 Nc6 6. c3 Bf5 7. Nbd2 e6)  (3. g3  Bf5 4. Bg2 e6 5. O-O h6)  (3. e3  Bf5) dxc4 4. e3  (4. Nc3  a6) a6 5. Bxc4 e6 6. O-O c5 7. dxc5 Bxc5)  (2. Nc3  d5 3. Bf4  (3. Bg5  Nbd7) c5 4. e3 cxd4 5. exd4 a6 6. Nf3 Nc6)  (2. Bg5  d5 3. Bxf6  (3. Nc3  )  (3. e3  c5) gxf6 4. e3 c5)  (2. Bf4  e6 3. e3 c5 4. c3 cxd4 5. exd4 b6) e6 3. Nc3  (3. Nf3  d5 4. Nc3  (4. g3  dxc4 5. Bg2 c6 6. O-O  (6. Ne5  Bb4+ 7. Bd2  (7. Nc3  Nd5 8. O-O Nxc3) Be7 8. e3 b5) b5 7. a4  (7. Ne5  Bb7 8. a4 a6 9. b3 cxb3) Bb7 8. Ne5) Bb4 5. Qa4+  (5. cxd5  exd5 6. Bg5 h6 7. Bh4 O-O 8. e3 Bf5)  (5. Bg5  dxc4 6. e4 h6 7. Bxf6 Qxf6 8. Bxc4 c5 9. O-O cxd4) Nc6 6. e3 O-O)  (3. g3  d5 4. Nf3  (4. Bg2  dxc4 5. Nf3)) Bb4 4. e3  (4. Qc2  c5 5. dxc5 O-O 6. a3  (6. Nf3  Na6) Bxc5 7. Nf3 b6 8. Bf4 Bb7)  (4. f3  d5 5. a3 Be7 6. e4 dxe4 7. fxe4 e5 8. d5 Bc5 9. Nf3 Bg4)  (4. Nf3  d5)  (4. a3  Bxc3+ 5. bxc3 b6 6. f3 Nc6 7. e4 Na5) O-O 5. Bd3  (5. Ne2  c6 6. a3 Ba5)  (5. Bd2  c5) d5 6. a3  (6. Nf3  dxc4 7. Bxc4 c5) Bxc3+ 7. bxc3 dxc4 8. Bxc4 c5 9. Ne2 Qc7`,
-      },
+      { name: 'Hammer Repertoire', color: 'w', pgn: hammer },
+      { name: 'Hyperaccelerated Dragon', color: 'b', pgn: hyperDragon },
+      { name: 'Nimzo-Indian', color: 'b', pgn: nimzo },
+      { name: 'Semi-Slav', color: 'b', pgn: semiSlav },
     ],
   },
   {

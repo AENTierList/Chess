@@ -39,7 +39,7 @@ src/
     sacrifices/            Kandidatenauswahl, Widerlegung, Praxis-Merkmale, Klassifizierung
     classification/        Tags (best, tactical, sacrifice, brilliant, book) und Farbpriorität (Standard: Brilliant > Opfer > Buch > Bester > Taktik)
     arrows/                Pfeil-Layout (Versatz, L-Form für Springer, Rangfolge)
-  books/               Standardbücher (wörtlich aus dem Briefing), Buch-Index (Buchzüge nur für die Farbe der jeweiligen Linie), Lichess-Namen
+  books/               Standardbücher (wörtlich übernommen), Buch-Index (Buchzüge nur für die Farbe der jeweiligen Linie), Lichess-Namen
   chess/               Positionen, FEN, Spielbaum mit Varianten, PGN-Parser/Export
   components/          Brett, Pfeile, Analyse-Panels, Zugliste, Dialoge
   engine/              Engine-Loader (Teile, Cache, SHA-256), UCI-Parser, EngineController
@@ -52,6 +52,7 @@ src/
 scripts/
   prepare-engine.mjs   kopiert Stockfish 19 aus npm, teilt die .wasm in < 25-MiB-Teile, schreibt Manifest mit SHA-256
   build-openings.mjs   baut den Positionsindex aus den Lichess-TSV-Dateien
+  build-books.mjs      berechnet die Standardbücher vor
 data/lichess/          Lichess chess-openings (CC0), gepinnter Commit
 ```
 
@@ -81,7 +82,8 @@ data/lichess/          Lichess chess-openings (CC0), gepinnter Commit
 
 ### Eröffnungsbücher
 
-- **Main Book**, **Gambit Book** und **Trap Book** enthalten die Varianten aus dem Projektbriefing, wörtlich in `src/books/defaultBooks.ts`. Ein Test stellt sicher, dass alle 24 Linien ohne illegalen Zug geparst werden.
+- **Main Book**, **Gambit Book** und **Trap Book** enthalten die vorgegebenen Varianten, wörtlich in `src/books/defaultBooks.ts` und `src/books/pgn/`. Main Book: Hammer Repertoire (Weiß), Hyperaccelerated Dragon, Nimzo-Indian und Semi-Slav (Schwarz). Ein Test stellt sicher, dass alle 25 Linien ohne illegalen Zug geparst werden.
+- `scripts/build-books.mjs` berechnet die Standardbücher beim Build vor (`src/books/compiled.json`), damit der Start schnell bleibt. Ändern sich die Standardlinien des Main Books, `MAIN_BOOK_VERSION` erhöhen: Bestehende Installationen erhalten sie dann einmalig, eigene Linien und Gewichte bleiben.
 - Speicherung als PGN-Linien in IndexedDB. Für Abfragen werden sie zu einer Tabelle `Positionsschlüssel → Züge` kompiliert. Der Schlüssel besteht aus Figurenstellung, Zugrecht, Rochaderechten und en-passant-Feld (nur wenn en passant legal ist), daher werden Transpositionen erkannt.
 - Gewichtung: standardmäßig die Anzahl der Linien durch einen Zug, pro Stellung manuell überschreibbar (0 blendet den Zug aus).
 - Eigene Bücher und Linien lassen sich anlegen, löschen und per PGN-Datei importieren (auch mehrere Partien pro Datei). Linien mit illegalen Zügen werden abgelehnt.

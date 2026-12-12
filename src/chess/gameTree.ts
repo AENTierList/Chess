@@ -44,6 +44,17 @@ export type MoveInput = string | { from: string; to: string; promotion?: string 
  * (no duplicate variations). Returns null for illegal moves. Mutates a shallow copy.
  */
 export function addMove(tree: GameTree, parentId: string, move: MoveInput): { tree: GameTree; nodeId: string } | null {
+  const copy = { ...tree, nodes: { ...tree.nodes } };
+  const nodeId = addMoveInPlace(copy, parentId, move);
+  if (nodeId === null) return null;
+  return { tree: tree.nodes[nodeId] ? tree : copy, nodeId };
+}
+
+/**
+ * Like addMove, but writes into `tree.nodes`. Only for trees under construction: copying the
+ * nodes for every move makes parsing a large repertoire quadratic.
+ */
+export function addMoveInPlace(tree: GameTree, parentId: string, move: MoveInput): string | null {
   const parent = tree.nodes[parentId];
   if (!parent) return null;
   const c = new Chess(parent.fen);
@@ -55,11 +66,12 @@ export function addMove(tree: GameTree, parentId: string, move: MoveInput): { tr
   }
   const uci = moveToUci(m);
   const existing = parent.children.find((id) => tree.nodes[id].uci === uci);
-  if (existing) return { tree, nodeId: existing };
+  if (existing) return existing;
   const id = newId();
   const node: GameNode = { id, parent: parentId, children: [], san: m.san, uci, fen: c.fen(), ply: parent.ply + 1 };
-  const nodes = { ...tree.nodes, [id]: node, [parentId]: { ...parent, children: [...parent.children, id] } };
-  return { tree: { ...tree, nodes }, nodeId: id };
+  tree.nodes[id] = node;
+  tree.nodes[parentId] = { ...parent, children: [...parent.children, id] };
+  return id;
 }
 
 /** Path from root (exclusive) to node (inclusive). */
