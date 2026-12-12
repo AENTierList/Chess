@@ -165,7 +165,7 @@ export function AnalysisPage() {
       }
     }
     if (settings.showBookArrows) {
-      for (const b of bookMoves.slice(0, 4)) {
+      for (const b of bookMoves) {
         if (specs.some((s) => s.uci === b.uci)) continue;
         specs.push({ uci: b.uci, kind: 'book', color: settings.arrowColors.book, rank: rank++ });
       }

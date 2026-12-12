@@ -3,7 +3,8 @@ import hyperDragon from './pgn/hyperaccelerated-dragon.pgn?raw';
 import nimzo from './pgn/nimzo-indian.pgn?raw';
 import semiSlav from './pgn/semi-slav.pgn?raw';
 
-// The user's predefined opening repertoire, taken over verbatim.
+// The user's predefined opening repertoire, taken over verbatim
+// (except 1. Nf3 in the Hammer Repertoire, removed at the user's request).
 // Do not edit moves here or in pgn/*.pgn: these strings are the source of truth and are
 // seeded into IndexedDB on first start. Users can add/remove lines in the app afterwards.
 
@@ -11,7 +12,7 @@ import semiSlav from './pgn/semi-slav.pgn?raw';
  * Raise this when the default lines of the Main Book change: existing installations then get
  * the new default lines once (see loadBooks). Lines added by the user are kept.
  */
-export const MAIN_BOOK_VERSION = 2;
+export const MAIN_BOOK_VERSION = 3;
 
 export interface DefaultLine {
   name: string;

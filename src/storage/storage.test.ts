@@ -91,9 +91,9 @@ describe('opening books', () => {
       moves.forEach((m) => c.move(m));
       return lookupBooks(compiled, main, c.fen()).map((m) => m.uci);
     };
-    // Start position, White to move: the Hammer Repertoire (White) gives 1.e4 and 1.Nf3;
+    // Start position, White to move: the Hammer Repertoire (White) gives 1.e4 only;
     // Nimzo-Indian and Semi-Slav are Black repertoires, so 1.d4 is not offered.
-    expect(at()).toEqual(['e2e4', 'g1f3']);
+    expect(at()).toEqual(['e2e4']);
     // After 1.e4 Black is to move: the Hyperaccelerated Dragon (Black) offers 1...c5, while
     // 1...e5 only appears in the White Hammer Repertoire and is therefore not a book move.
     expect(at('e4')).toContain('c7c5');
