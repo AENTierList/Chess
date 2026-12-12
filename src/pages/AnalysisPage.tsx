@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { Chess } from 'chess.js';
 import { Board } from '../components/board/Board';
 import { ArrowOverlay } from '../components/arrows/ArrowOverlay';
@@ -12,6 +12,7 @@ import { SettingsDialog } from '../components/dialogs/SettingsDialog';
 import { ImportExportDialog } from '../components/dialogs/ImportExportDialog';
 import { GamesDialog } from '../components/dialogs/GamesDialog';
 import { BooksDialog } from '../components/dialogs/BooksDialog';
+import { PositionDialog } from '../components/dialogs/PositionDialog';
 import { useSettings } from '../hooks/useSettings';
 import { useGame } from '../hooks/useGame';
 import { useAnalysis } from '../hooks/useAnalysis';
@@ -24,18 +25,76 @@ import { lookupBooks } from '../books/bookIndex';
 import { identifyOpening, loadOpeningNames, type OpeningName } from '../books/lichess';
 import { toWhite } from '../engine/uci';
 import { START_FEN, sideToMove } from '../chess/position';
-import type { MoveTag } from '../types';
+import { setupFromFen } from '../chess/setup';
+import { readScreenshot, type Screenshot } from '../vision/screenshot';
+import type { Color, MoveTag } from '../types';
 
-type DialogName = 'settings' | 'io' | 'games' | 'books' | 'game' | 'menu' | null;
+type DialogName = 'settings' | 'io' | 'games' | 'books' | 'game' | 'menu' | 'position' | 'editor' | null;
+
+const MODE_KEY = 'schach-analyse.coAnalysis';
+const readMode = () => {
+  try {
+    return localStorage.getItem(MODE_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
 
 export function AnalysisPage() {
   const [settings, update] = useSettings();
-  const game = useGame();
+  // Two independent boards share one engine, the books and the settings. The mode is
+  // remembered because iOS may close the app while a screenshot is taken elsewhere.
+  const mainGame = useGame('current');
+  const coGame = useGame('coanalysis');
+  const [coMode, setCoMode] = useState(readMode);
+  const game = coMode ? coGame : mainGame;
   const { books, compiled, compiledAll, upsert, remove, restoreDefaults, error: bookError } = useBooks(settings.enabledBooks);
   const [dialog, setDialog] = useState<DialogName>(null);
   const [opening, setOpening] = useState<OpeningName | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [openHint, setOpenHint] = useState<string | null>(null);
+  const [shot, setShot] = useState<Screenshot | null>(null);
+  const [reading, setReading] = useState(false);
+  const [shotError, setShotError] = useState<string | null>(null);
+
+  const switchMode = (co: boolean) => {
+    setCoMode(co);
+    setDialog(null);
+    try {
+      localStorage.setItem(MODE_KEY, co ? '1' : '0');
+    } catch {
+      /* private mode – the choice just is not remembered */
+    }
+  };
+
+  const openPositionMenu = () => {
+    setShotError(null);
+    setDialog('position');
+  };
+
+  const onScreenshot = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setShotError(null);
+    setReading(true);
+    // let the "wird gelesen" state paint before the pixels are processed
+    await new Promise((r) => setTimeout(r, 50));
+    try {
+      setShot(await readScreenshot(file));
+      setDialog('editor');
+    } catch (err) {
+      setShotError((err as Error).message);
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const applyPosition = (f: string, bottom: Color) => {
+    coGame.newGame(f);
+    coGame.setOrientation(bottom);
+    setDialog(null);
+  };
 
   const fen = game.current.fen;
   const turn = sideToMove(fen);
@@ -164,7 +223,8 @@ export function AnalysisPage() {
     ].filter(Boolean).join(' · ');
   }
 
-  const openingTitle = opening ? `${opening.eco} ${opening.name}` : game.path.length ? 'Notation' : fen === START_FEN ? 'Ausgangsstellung' : 'Stellung aus FEN';
+  const openingTitle = opening ? `${opening.eco} ${opening.name}` : game.path.length ? 'Notation' : fen === START_FEN ? 'Ausgangsstellung' : 'Eigene Stellung';
+  const idleTitle = coMode ? 'Co-Analysis' : 'Notation';
   const closeMenu = () => setDialog(null);
 
   return (
@@ -186,10 +246,10 @@ export function AnalysisPage() {
         <header className="sheet-head">
           <FitTitle
             title={visible ? 'Eröffnungsname aus der Lichess-Opening-Library' : undefined}
-            textKey={visible ? (opening ? `${opening.eco} ${opening.name}` : openingTitle) : 'Notation'}
+            textKey={visible ? (opening ? `${opening.eco} ${opening.name}` : openingTitle) : idleTitle}
           >
             {visible && opening && <span className="eco">{opening.eco} </span>}
-            {visible ? (opening ? opening.name : openingTitle) : 'Notation'}
+            {visible ? (opening ? opening.name : openingTitle) : idleTitle}
           </FitTitle>
           <button className="icon-btn ghost-icon" onClick={game.forward} aria-label="Zug vor" title="Zug vor (→)" disabled={!game.current.children.length}>›</button>
           <button className="icon-btn ghost-icon burger" onClick={() => setDialog('menu')} aria-label="Menü und Einstellungen" title="Menü">
@@ -272,7 +332,7 @@ export function AnalysisPage() {
       </main>
 
       <nav className="bottombar" aria-label="Aktionen">
-        <button onClick={() => setDialog('game')}>Game</button>
+        {coMode ? <button onClick={openPositionMenu}>Stellung</button> : <button onClick={() => setDialog('game')}>Game</button>}
         <button onClick={game.flip}>Rotate Board</button>
         <button onClick={() => game.deleteVariation(game.currentId)} disabled={!game.current.parent} title="Letzten Zug löschen">Takeback</button>
         <button
@@ -302,6 +362,36 @@ export function AnalysisPage() {
           </div>
         </Modal>
       )}
+      {dialog === 'position' && (
+        <Modal title="Stellung" onClose={closeMenu} sheet>
+          <div className="menu-list">
+            <label className={'menu-item file-item' + (reading ? ' busy' : '')}>
+              {reading ? 'Screenshot wird gelesen …' : 'Screenshot hochladen'}
+              <span className="menu-sub">Das Bild bleibt auf deinem Gerät.</span>
+              <input type="file" accept="image/*" disabled={reading} onChange={onScreenshot} />
+            </label>
+            {shotError && <p className="error small" role="alert">{shotError}</p>}
+            <button className="menu-item" onClick={() => { setShot(null); setDialog('editor'); }}>Stellung bearbeiten</button>
+            <button className="menu-item" onClick={() => { closeMenu(); game.newGame(); }}>Grundstellung</button>
+            <button className="menu-item" onClick={() => setDialog('games')}>Partien speichern &amp; laden</button>
+            <button className="menu-item" onClick={() => setDialog('io')}>FEN / PGN importieren oder exportieren</button>
+            <div className="menu-row">
+              <button className="icon-btn" onClick={game.toStart} aria-label="Zum Anfang">⏮</button>
+              <button className="icon-btn" onClick={game.back} aria-label="Zug zurück">◀</button>
+              <button className="icon-btn" onClick={game.forward} aria-label="Zug vor">▶</button>
+              <button className="icon-btn" onClick={game.toEnd} aria-label="Zum Ende">⏭</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {dialog === 'editor' && (
+        <PositionDialog
+          initial={shot?.setup ?? setupFromFen(fen, game.orientation)}
+          shot={shot}
+          onApply={applyPosition}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === 'menu' && (
         <Modal title="Menü" onClose={closeMenu} sheet>
           <div className="menu-list">
@@ -309,6 +399,10 @@ export function AnalysisPage() {
               ANALYSIS {settings.analysisOn ? 'ON' : 'OFF'}
             </button>
             <p className="muted small">ON: Pfeile, Bewertung und Varianten immer sichtbar. OFF: nur solange „Save“ gedrückt gehalten wird.</p>
+            <button className="menu-item" onClick={() => switchMode(!coMode)}>
+              {coMode ? '‹ Zurück zur Hauptpartie' : 'Co-Analysis'}
+              {!coMode && <span className="menu-sub">Eigenes Brett mit Stellungs-Editor und Screenshot</span>}
+            </button>
             <button className="menu-item" onClick={() => setDialog('settings')}>Einstellungen</button>
             <button className="menu-item" onClick={() => setDialog('books')}>Eröffnungsbücher</button>
             {an.notice && <p className="notice small">{an.notice}</p>}

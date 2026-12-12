@@ -19,6 +19,7 @@ Browserbasierte Schachanalyse mit **Stockfish 19 (WebAssembly)**, MultiPV, farbi
 | Engine-Watchdog: liefert eine Suche 10 s lang keine Ausgabe (z. B. Mehrkern-WASM auf manchen Handys), wird automatisch auf Einkern bzw. Lite umgeschaltet und das Gerät gemerkt | ✅ |
 | Bewertungsblock: Balken, Zahl aus Sicht der unten stehenden Seite, Einschätzung in Worten (ausgeglichen … steht auf Gewinn, Matt in N) | ✅ |
 | Charakter des letzten Zugs (Offensiv, Defensiv, Positionell, Abtausch, Opfer, Matt) – regelbasiert aus Schach, Material nach Schlagabtausch, neuen und parierten Drohungen | ✅ |
+| Co-Analysis (Menü): zweites, unabhängiges Analysebrett mit denselben Büchern und derselben Engine. Über `Stellung` lässt sich eine Position von Hand aufbauen oder aus einem Screenshot lesen | ✅ |
 | `Save`-Button (nur Gedrückthalten, sofortiges Ausblenden beim Loslassen, Hint-Zähler und -Limit pro Partie) | ✅ |
 | Opfererkennung außerhalb der MultiPV-Liste mit Widerlegungsprüfung und Klassifizierung | ✅ |
 | Spielstil-Profil (Aggressivität, Bauernopfer) – beeinflusst nur die praktische Einstufung | ✅ |
@@ -73,6 +74,10 @@ data/lichess/          Lichess chess-openings (CC0), gepinnter Commit
    - *Unsound Sacrifice*: alles andere.
 
 **Budget:** Die Opferphase startet im Endlosmodus ab einer einstellbaren Tiefe (Standard 14), sonst nach Ende der Hauptsuche. Pro Stellung werden je nach Intensität 3, 6 oder 12 Kandidaten geprüft (kurz 250–400 ms, tief 0,9–2,5 s). Danach läuft die MultiPV-Analyse weiter. Jeder Positionswechsel bricht alles sofort ab. Ergebnisse werden im Speicher und in IndexedDB gecacht.
+
+### Screenshot-Erkennung
+
+`src/vision/recognize.ts` sucht das 8×8-Muster im Bild, trennt Figuren über ihre geringe Farbsättigung vom farbigen Brett und vergleicht die Umrisse mit sechs gespeicherten Silhouetten (`shapes.ts`). Zwei eingefärbte Felder gelten als letzter Zug und bestimmen die Seite am Zug. Unsichere Felder werden im Editor rot markiert. Abgestimmt ist das auf die Standardfiguren von chess.com mit Holzbrett. Andere Figurensätze, graue Bretter und Fotos werden nicht unterstützt. Rochaderechte und frühere Züge stehen nicht im Bild: Rochade gilt als erlaubt, wenn König und Turm auf ihren Startfeldern stehen, und ist im Editor änderbar.
 
 ### Eröffnungsbücher
 
@@ -132,7 +137,7 @@ Alternativ per CLI (nach `npx wrangler login`): `npm run build && npx wrangler p
 
 ## Datenschutz
 
-Einstellungen liegen in `localStorage`. Sitzung, Partien, Bücher und der Opfer-Cache liegen in IndexedDB, die Engine-Dateien in der Cache Storage API. Es werden keine Daten an Server übertragen, es gibt keine Analytics und kein Konto. Cloudflare liefert nur die statischen Dateien aus.
+Einstellungen liegen in `localStorage`. Sitzung, Partien, Bücher und der Opfer-Cache liegen in IndexedDB, die Engine-Dateien in der Cache Storage API. Screenshots werden nur im Browser ausgewertet und nicht gespeichert. Es werden keine Daten an Server übertragen, es gibt keine Analytics und kein Konto. Cloudflare liefert nur die statischen Dateien aus.
 
 ## Lizenzen
 

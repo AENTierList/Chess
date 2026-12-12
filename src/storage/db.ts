@@ -1,7 +1,7 @@
 /**
  * Small promise-based IndexedDB wrapper. All user data stays in the browser.
  * Stores:
- *  - session:  current game tree + selected node (key "current")
+ *  - session:  current game tree + selected node (keys "current" and "coanalysis")
  *  - games:    saved games (incl. hint usage)
  *  - books:    opening books (lines + weights)
  *  - sacCache: cached sacrifice analyses

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addMove, createTree, deleteNode, pathTo, promoteNode, type GameTree, type MoveInput } from '../chess/gameTree';
 import { START_FEN } from '../chess/position';
-import { loadSession, saveSession, type SessionState } from '../storage/repos';
+import { loadSession, saveSession, type SessionKey, type SessionState } from '../storage/repos';
 import type { Color } from '../types';
 
 const newGameId = () => `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -24,27 +24,27 @@ const fresh = (fen = START_FEN): GameState => ({
 });
 
 /** Game tree + navigation, auto-saved to IndexedDB and restored after reload. */
-export function useGame() {
+export function useGame(sessionKey: SessionKey = 'current') {
   const [state, setState] = useState<GameState>(() => fresh());
   const [restored, setRestored] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    loadSession()
+    loadSession(sessionKey)
       .then((s) => {
         if (s && s.tree?.nodes?.[s.currentId]) setState(s as GameState);
       })
       .catch(() => {})
       .finally(() => setRestored(true));
-  }, []);
+  }, [sessionKey]);
 
   useEffect(() => {
     if (!restored) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      saveSession(state as SessionState).catch(() => {});
+      saveSession(state as SessionState, sessionKey).catch(() => {});
     }, 250);
-  }, [state, restored]);
+  }, [state, restored, sessionKey]);
 
   const current = state.tree.nodes[state.currentId];
   const path = useMemo(() => pathTo(state.tree, state.currentId), [state.tree, state.currentId]);

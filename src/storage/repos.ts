@@ -14,8 +14,10 @@ export interface SessionState {
   savedGameId?: string;
 }
 
-export const loadSession = () => idbGet<SessionState>('session', 'current');
-export const saveSession = (s: SessionState) => idbPut('session', s, 'current');
+/** "current" = main board, "coanalysis" = the separate co-analysis board. */
+export type SessionKey = 'current' | 'coanalysis';
+export const loadSession = (key: SessionKey = 'current') => idbGet<SessionState>('session', key);
+export const saveSession = (s: SessionState, key: SessionKey = 'current') => idbPut('session', s, key);
 
 // ---- saved games ----------------------------------------------------------------------
 

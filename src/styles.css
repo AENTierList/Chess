@@ -268,3 +268,34 @@ input[type='color'] { width: 34px; height: 26px; border: 1px solid var(--line); 
 }
 .eval-summary-bar .evalbar-label { font-size: 8px; padding: 4px 0; letter-spacing: -.02em; }
 .eco { font-family: ui-monospace, Consolas, monospace; color: var(--accent); margin-right: 6px; }
+
+/* ---------- co-analysis: position editor and screenshot ---------- */
+.menu-sub { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
+.file-item { position: relative; display: block; }
+.file-item input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.file-item:focus-within { border-color: var(--accent); }
+.file-item.busy { opacity: .6; }
+.shot-info { display: flex; gap: 12px; align-items: center; }
+.shot-info img { width: 104px; height: 104px; border-radius: 4px; flex: none; }
+.shot-info p { margin: 4px 0 0; }
+.modal-body > p { margin: 0; }
+.editor-board { flex: none; width: min(100%, 420px); height: auto; aspect-ratio: 1; align-self: center; touch-action: manipulation; }
+.editor-board .sq { border: none; padding: 0; min-width: 0; min-height: 0; border-radius: 0; cursor: pointer; }
+.editor-board .sq img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+.editor-board .sq.uncertain { box-shadow: inset 0 0 0 3px var(--danger); }
+.palette { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; width: min(100%, 420px); align-self: center; }
+.palette button { aspect-ratio: 1; padding: 2px; border-radius: 6px; border: 2px solid transparent; background: #7d848f; cursor: pointer; font-size: 20px; color: #fff; }
+.palette button[aria-label^='Figur'] { background: var(--panel-2); }
+.palette button.on { border-color: var(--accent); background: #a9dfe9; }
+.palette button.on[aria-label^='Figur'] { background: rgba(76, 195, 217, .3); }
+.palette img { display: block; width: 100%; height: 100%; }
+.seg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.seg-row > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.segment { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.segment button { border: none; background: var(--panel-2); color: var(--muted); padding: 11px 4px; font-weight: 600; cursor: pointer; }
+.segment button.on { background: var(--accent); color: #062026; }
+.castling { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.castling > span { grid-column: 1 / -1; }
+.editor-apply { position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 10px 16px 16px; background: var(--panel); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.editor-apply p { margin: 0; }
+.editor-apply .btn { padding: 13px; font-size: 15px; }
