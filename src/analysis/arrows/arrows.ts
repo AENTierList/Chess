@@ -5,6 +5,8 @@ export interface ArrowSpec {
   uci: string;
   kind: ArrowKind;
   color: string;
+  /** second colour for the rear half of the arrow (a move that is two things at once) */
+  tailColor?: string;
   /** 1 = most important */
   rank: number;
   label?: string;
@@ -18,6 +20,25 @@ export interface ArrowGeometry extends Omit<ArrowSpec, 'opacity'> {
   width: number;
   opacity: number;
   headSize: number;
+}
+
+/** The first half of a path, measured along its length. */
+export function firstHalf(points: { x: number; y: number }[]): { x: number; y: number }[] {
+  const seg = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
+  let left = seg.reduce((a, b) => a + b, 0) / 2;
+  const out = [points[0]];
+  for (let i = 0; i < seg.length; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    if (seg[i] >= left) {
+      const t = seg[i] ? left / seg[i] : 0;
+      out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      break;
+    }
+    out.push(b);
+    left -= seg[i];
+  }
+  return out;
 }
 
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));

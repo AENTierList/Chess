@@ -163,7 +163,9 @@ export function AnalysisPage() {
     lineViews.slice(0, settings.maxArrows).forEach((v, i) => {
       const kind = arrowKindFor(v.tags, arrowPriority);
       const trap = kind === 'trap' ? traps.find((t) => t.uci === v.line.pv[0]) : undefined;
-      specs.push({ uci: v.line.pv[0], kind, color: settings.arrowColors[kind], rank: i + 1, opacity: trap && trapOpacity(trap.lossCp) });
+      // Co-analysis: best move and book move at once = half book colour, half best colour.
+      const tailColor = coMode && settings.showBookArrows && kind === 'best' && v.tags.includes('book') ? settings.arrowColors.book : undefined;
+      specs.push({ uci: v.line.pv[0], kind, color: settings.arrowColors[kind], tailColor, rank: i + 1, opacity: trap && trapOpacity(trap.lossCp) });
     });
     let rank = specs.length + 1;
     if (settings.showSacrificeArrows) {

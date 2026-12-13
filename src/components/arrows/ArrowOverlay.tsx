@@ -1,4 +1,4 @@
-import type { ArrowGeometry } from '../../analysis/arrows/arrows';
+import { firstHalf, type ArrowGeometry } from '../../analysis/arrows/arrows';
 
 /** SVG overlay in board units (viewBox 0..8), so it scales with the board automatically. */
 export function ArrowOverlay({ arrows }: { arrows: ArrowGeometry[] }) {
@@ -30,6 +30,18 @@ export function ArrowOverlay({ arrows }: { arrows: ArrowGeometry[] }) {
               strokeLinecap="round"
               strokeLinejoin="round"
             />
+            {a.tailColor && (
+              <>
+                <polyline
+                  points={firstHalf(pts).map((p) => `${p.x},${p.y}`).join(' ')}
+                  fill="none"
+                  stroke={a.tailColor}
+                  strokeWidth={a.width}
+                  strokeLinejoin="round"
+                />
+                <circle cx={pts[0].x} cy={pts[0].y} r={a.width / 2} fill={a.tailColor} />
+              </>
+            )}
             <polygon points={head} fill={a.color} />
             {a.label && (
               <text x={pts[0].x} y={pts[0].y + 0.06} className="arrow-label" fill="#fff" textAnchor="middle" dominantBaseline="middle">
