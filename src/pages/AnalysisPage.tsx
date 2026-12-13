@@ -50,7 +50,7 @@ export function AnalysisPage() {
   const coGame = useGame('coanalysis');
   const [coMode, setCoMode] = useState(readMode);
   const game = coMode ? coGame : mainGame;
-  const { books, compiled, compiledAll, upsert, remove, restoreDefaults, error: bookError } = useBooks(settings.enabledBooks);
+  const { books, compiled, compiledAll, upsert, remove, restoreDefaults, error: bookError } = useBooks(settings.enabledBooks, coMode);
   const [dialog, setDialog] = useState<DialogName>(null);
   const [opening, setOpening] = useState<OpeningName | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);

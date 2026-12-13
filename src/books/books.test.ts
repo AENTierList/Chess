@@ -10,7 +10,7 @@ describe('default opening books', () => {
   });
 
   it('precompiled lines match the PGN', () => {
-    expect(JSON.parse(JSON.stringify(DEFAULT_BOOKS.flatMap((b) => b.lines).map((l) => compileLine(l.pgn, l.color))))).toEqual(precompiled);
+    expect(JSON.parse(JSON.stringify(DEFAULT_BOOKS.flatMap((b) => b.lines).map((l) => compileLine(l.pgn))))).toEqual(precompiled);
   }, 60000);
 
   for (const book of DEFAULT_BOOKS) {

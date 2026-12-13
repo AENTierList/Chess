@@ -62,7 +62,7 @@ describe('IndexedDB persistence', () => {
 describe('opening books', () => {
   it('recognises book moves via transpositions', async () => {
     const books = await loadBooks();
-    const compiled = books.map(compileBook);
+    const compiled = books.map((b) => compileBook(b));
     // Nimzo-Indian main line reached through a different move order: 1.c4 e6 2.d4 Nf6 3.Nc3
     const c = new Chess();
     ['c4', 'e6', 'd4', 'Nf6', 'Nc3'].forEach((m) => c.move(m));
@@ -77,15 +77,15 @@ describe('opening books', () => {
     const key = c.fen().split(' ').slice(0, 4).join(' ');
     const main = books.find((b) => b.id === 'main')!;
     const weighted = books.map((b) => (b.id === 'main' ? { ...main, weights: { [`${key}|e2e4`]: 0 } } : b)).filter((b) => b.id === 'main');
-    const moves = lookupBooks(weighted.map(compileBook), weighted, c.fen());
+    const moves = lookupBooks(weighted.map((b) => compileBook(b)), weighted, c.fen());
     expect(moves.some((m) => m.uci === 'e2e4')).toBe(false);
     const unweighted = [main];
-    expect(lookupBooks(unweighted.map(compileBook), unweighted, c.fen()).some((m) => m.uci === 'e2e4')).toBe(true);
+    expect(lookupBooks(unweighted.map((b) => compileBook(b)), unweighted, c.fen()).some((m) => m.uci === 'e2e4')).toBe(true);
   });
 
   it('only offers book moves for the side the opening is played for', async () => {
     const main = (await loadBooks()).filter((b) => b.id === 'main');
-    const compiled = main.map(compileBook);
+    const compiled = main.map((b) => compileBook(b));
     const at = (...moves: string[]) => {
       const c = new Chess();
       moves.forEach((m) => c.move(m));
@@ -102,6 +102,21 @@ describe('opening books', () => {
     expect(at('e4', 'e5')).toEqual(['g1f3']);
     expect(at('e4', 'c5', 'Nf3')).toEqual(['g7g6', 'b8c6']);
     expect(at('d4').sort()).toEqual(['d7d5', 'g8f6']);
+  });
+});
+
+describe('opening books for both sides (co-analysis)', () => {
+  it("adds the opponent's moves without changing the normal lookup", async () => {
+    const main = (await loadBooks()).filter((b) => b.id === 'main');
+    const at = (both: boolean, ...moves: string[]) => {
+      const c = new Chess();
+      moves.forEach((m) => c.move(m));
+      return lookupBooks(main.map((b) => compileBook(b, both)), main, c.fen()).map((m) => m.san);
+    };
+    expect(at(false)).toEqual(['e4']);
+    expect(at(true)).toEqual(expect.arrayContaining(['e4', 'd4'])); // 1.d4 from the Black repertoires
+    expect(at(false, 'e4')).toEqual(['c5']);
+    expect(at(true, 'e4')).toEqual(expect.arrayContaining(['c5', 'e5', 'c6', 'e6', 'd6']));
   });
 });
 

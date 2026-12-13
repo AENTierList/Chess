@@ -46,25 +46,28 @@ export interface CompiledBook {
 // time (scripts/build-books.mjs, same order as DEFAULT_BOOKS). Everything else, such as lines
 // added by the user, is compiled here once per text.
 const cache = new Map<string, CompiledLine>();
-const cacheKey = (color: string, pgn: string) => `${color}|${pgn}`;
 DEFAULT_BOOKS.flatMap((b) => b.lines).forEach((l, i) => {
-  cache.set(cacheKey(l.color, l.pgn), (precompiled as unknown as CompiledLine[])[i]);
+  cache.set(l.pgn, (precompiled as unknown as CompiledLine[])[i]);
 });
 
 function compiledLine(line: BookLine): CompiledLine {
-  const key = cacheKey(line.color, line.pgn);
-  let c = cache.get(key);
-  if (!c) cache.set(key, (c = compileLine(line.pgn, line.color)));
+  let c = cache.get(line.pgn);
+  if (!c) cache.set(line.pgn, (c = compileLine(line.pgn)));
   return c;
 }
 
-export function compileBook(book: Book): CompiledBook {
+/**
+ * By default only the moves of the side a line is played for are book moves; the opponent's
+ * moves just lead there. With `bothSides` (co-analysis) the opponent's moves count as well.
+ */
+export function compileBook(book: Book, bothSides = false): CompiledBook {
   const positions = new Map<string, Map<string, CompiledEntry>>();
   const errors: CompiledBook['errors'] = [];
   for (const line of book.lines) {
     const c = compiledLine(line);
     for (const message of c.errors) errors.push({ line: line.name, message });
     for (const [key, uci, san, count] of c.moves) {
+      if (!bothSides && key.split(' ')[1] !== line.color) continue;
       let moves = positions.get(key);
       if (!moves) positions.set(key, (moves = new Map()));
       let entry = moves.get(uci);

@@ -98,6 +98,7 @@ Nicht gezählt werden Züge, bei denen die einzige gute Antwort ein Schlagzug is
 - **Main Book**, **Gambit Book** und **Trap Book** enthalten die vorgegebenen Varianten, wörtlich in `src/books/defaultBooks.ts` und `src/books/pgn/`. Main Book: Hammer Repertoire (Weiß), Hyperaccelerated Dragon, Nimzo-Indian und Semi-Slav (Schwarz). Ein Test stellt sicher, dass alle 25 Linien ohne illegalen Zug geparst werden.
 - `scripts/build-books.mjs` berechnet die Standardbücher beim Build vor (`src/books/compiled.json`), damit der Start schnell bleibt. Ändern sich die Standardlinien des Main Books, `MAIN_BOOK_VERSION` erhöhen: Bestehende Installationen erhalten sie dann einmalig, eigene Linien und Gewichte bleiben.
 - Speicherung als PGN-Linien in IndexedDB. Für Abfragen werden sie zu einer Tabelle `Positionsschlüssel → Züge` kompiliert. Der Schlüssel besteht aus Figurenstellung, Zugrecht, Rochaderechten und en-passant-Feld (nur wenn en passant legal ist), daher werden Transpositionen erkannt.
+- Auf dem normalen Brett zählen nur Züge der Farbe, für die eine Linie gedacht ist. In der Co-Analysis werden die Züge beider Seiten als Buchzüge gezeigt.
 - Gewichtung: standardmäßig die Anzahl der Linien durch einen Zug, pro Stellung manuell überschreibbar (0 blendet den Zug aus).
 - Eigene Bücher und Linien lassen sich anlegen, löschen und per PGN-Datei importieren (auch mehrere Partien pro Datei). Linien mit illegalen Zügen werden abgelehnt.
 - **Lichess-Opening-Library** (CC0): nur für den Eröffnungsnamen oben in der Leiste, unabhängig von den eigenen Büchern.

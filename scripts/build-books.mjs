@@ -33,7 +33,7 @@ export { compileLine } from './src/books/compileLine';`,
 const code = Buffer.from(result.outputFiles[0].contents).toString('base64');
 const { DEFAULT_BOOKS, compileLine } = await import(`data:text/javascript;base64,${code}`);
 
-const lines = DEFAULT_BOOKS.flatMap((b) => b.lines.map((l) => ({ ...compileLine(l.pgn, l.color), name: `${b.name} / ${l.name}` })));
+const lines = DEFAULT_BOOKS.flatMap((b) => b.lines.map((l) => ({ ...compileLine(l.pgn), name: `${b.name} / ${l.name}` })));
 for (const l of lines) if (l.errors.length) throw new Error(`${l.name}: ${l.errors.join('; ')}`);
 writeFileSync(join(root, 'src', 'books', 'compiled.json'), JSON.stringify(lines.map(({ moves, errors }) => ({ moves, errors }))));
 console.log(`opening books: ${lines.length} lines, ${lines.reduce((n, l) => n + l.moves.length, 0)} book moves`);

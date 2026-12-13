@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { compileBook, defaultBooks, type Book } from '../books/bookIndex';
 import { deleteBook, loadBooks, saveBook } from '../storage/repos';
 
-export function useBooks(enabled: Record<string, boolean>) {
+/** `bothSides`: look up the opponent's moves of each line too (co-analysis board). */
+export function useBooks(enabled: Record<string, boolean>, bothSides = false) {
   const [books, setBooks] = useState<Book[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -16,8 +17,11 @@ export function useBooks(enabled: Record<string, boolean>) {
       });
   }, []);
 
-  const compiledAll = useMemo(() => books.map(compileBook), [books]);
-  const compiled = useMemo(() => compiledAll.filter((c) => enabled[c.id] !== false), [compiledAll, enabled]);
+  const compiledAll = useMemo(() => books.map((b) => compileBook(b)), [books]);
+  const compiled = useMemo(
+    () => (bothSides ? books.map((b) => compileBook(b, true)) : compiledAll).filter((c) => enabled[c.id] !== false),
+    [books, compiledAll, enabled, bothSides],
+  );
 
   const upsert = useCallback((b: Book) => {
     setBooks((prev) => {

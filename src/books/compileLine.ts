@@ -9,8 +9,8 @@ export interface CompiledLine {
   errors: string[];
 }
 
-/** Plays through a PGN line and collects the moves of the side it is played for. */
-export function compileLine(pgn: string, color: 'w' | 'b'): CompiledLine {
+/** Plays through a PGN line and collects the moves of both sides (the key tells whose turn it is). */
+export function compileLine(pgn: string): CompiledLine {
   const moves = new Map<string, LineMove>();
   const errors: string[] = [];
   for (const gameText of splitGames(pgn)) {
@@ -19,8 +19,6 @@ export function compileLine(pgn: string, color: 'w' | 'b'): CompiledLine {
     for (const node of Object.values(tree.nodes)) {
       if (node.parent === null) continue;
       const parent = tree.nodes[node.parent];
-      // Only the repertoire side's moves are book moves; the opponent's moves just lead there.
-      if (parent.fen.split(' ')[1] !== color) continue;
       const key = positionKey(parent.fen);
       const id = `${key}|${node.uci}`;
       const known = moves.get(id);
