@@ -128,7 +128,7 @@ describe('tags and arrows', () => {
     const tags = tagsForMove({ uci: 'e2e4', line: best, bestLine: best, inBook: true });
     expect(tags).toEqual(expect.arrayContaining(['best', 'book']));
     expect(arrowKindFor(tags, DEFAULT_SETTINGS.arrowPriority)).toBe('book'); // book ranks above best by default
-    expect(arrowKindFor(tags, ['book', 'best', 'brilliant', 'sacrifice', 'tactical', 'candidate'])).toBe('book');
+    expect(arrowKindFor(tags, ['book', 'best', 'brilliant', 'sacrifice', 'trap', 'candidate'])).toBe('book');
     expect(arrowKindFor([], DEFAULT_SETTINGS.arrowPriority)).toBe('candidate');
   });
 

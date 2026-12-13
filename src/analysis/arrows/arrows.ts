@@ -8,9 +8,11 @@ export interface ArrowSpec {
   /** 1 = most important */
   rank: number;
   label?: string;
+  /** fixed opacity instead of one derived from the rank */
+  opacity?: number;
 }
 
-export interface ArrowGeometry extends ArrowSpec {
+export interface ArrowGeometry extends Omit<ArrowSpec, 'opacity'> {
   /** path in board units (0..8), already including offsets */
   points: { x: number; y: number }[];
   width: number;
@@ -94,7 +96,7 @@ export function layoutArrows(specs: ArrowSpec[], orientation: Color): ArrowGeome
     // Plain engine candidates are only a hint: thin and faint, so they do not look like advice.
     const faint = s.kind === 'candidate';
     const width = faint ? 0.095 : Math.max(0.07, 0.2 - (s.rank - 1) * 0.025);
-    const opacity = faint ? 0.45 : Math.max(0.45, 0.95 - (s.rank - 1) * 0.08);
+    const opacity = s.opacity !== undefined ? s.opacity : faint ? 0.45 : Math.max(0.45, 0.95 - (s.rank - 1) * 0.08);
     result.push({ ...s, points, width, headSize: width * 2.4, opacity });
   }
   // Draw least important first so the best arrows end up on top.

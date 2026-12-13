@@ -22,6 +22,8 @@ import { layoutArrows, type ArrowSpec } from '../analysis/arrows/arrows';
 import { arrowKindFor, tagsForMove } from '../analysis/classification/tags';
 import { moveCharacter } from '../analysis/classification/character';
 import { lookupBooks } from '../books/bookIndex';
+import { trapOpacity } from '../analysis/traps/traps';
+import { TrapPanel } from '../components/analysis/TrapPanel';
 import { identifyOpening, loadOpeningNames, type OpeningName } from '../books/lichess';
 import { toWhite } from '../engine/uci';
 import { START_FEN, sideToMove } from '../chess/position';
@@ -129,8 +131,8 @@ export function AnalysisPage() {
 
   const bookMoves = useMemo(() => lookupBooks(compiled, books, fen), [compiled, books, fen]);
   const lines = an.fen === fen ? an.lines : [];
-  const facts = an.fen === fen ? an.facts : null;
   const sacrifices = an.fen === fen ? an.sacrifices : [];
+  const traps = an.fen === fen && settings.showTraps ? an.traps : [];
 
   const lineViews: LineView[] = useMemo(() => {
     const best = lines[0];
@@ -140,20 +142,21 @@ export function AnalysisPage() {
         uci,
         line,
         bestLine: best,
-        facts: facts?.find((f) => f.uci === uci),
+        isTrap: traps.some((t) => t.uci === uci),
         inBook: bookMoves.some((b) => b.uci === uci),
         sacrifice: sacrifices.find((s) => s.uci === uci),
       });
       return { line, tags, kindColor: settings.arrowColors[arrowKindFor(tags, settings.arrowPriority)] };
     });
-  }, [lines, facts, bookMoves, sacrifices, settings.arrowColors, settings.arrowPriority]);
+  }, [lines, traps, bookMoves, sacrifices, settings.arrowColors, settings.arrowPriority]);
 
   const arrows = useMemo(() => {
     if (!visible || !settings.showArrows) return [];
     const specs: ArrowSpec[] = [];
     lineViews.slice(0, settings.maxArrows).forEach((v, i) => {
       const kind = arrowKindFor(v.tags, settings.arrowPriority);
-      specs.push({ uci: v.line.pv[0], kind, color: settings.arrowColors[kind], rank: i + 1 });
+      const trap = kind === 'trap' ? traps.find((t) => t.uci === v.line.pv[0]) : undefined;
+      specs.push({ uci: v.line.pv[0], kind, color: settings.arrowColors[kind], rank: i + 1, opacity: trap && trapOpacity(trap.lossCp) });
     });
     let rank = specs.length + 1;
     if (settings.showSacrificeArrows) {
@@ -163,6 +166,10 @@ export function AnalysisPage() {
         const kind = arrowKindFor(tags, settings.arrowPriority);
         specs.push({ uci: s.uci, kind, color: settings.arrowColors[kind], rank: rank++ });
       }
+    }
+    for (const t of traps) {
+      if (specs.some((s) => s.uci === t.uci)) continue;
+      specs.push({ uci: t.uci, kind: 'trap', color: settings.arrowColors.trap, rank: rank++, opacity: trapOpacity(t.lossCp) });
     }
     if (settings.showBookArrows) {
       for (const b of bookMoves) {
@@ -180,7 +187,7 @@ export function AnalysisPage() {
     };
     const ordered = shown.map((s, i) => ({ s, i })).sort((a, b) => prio(a.s.kind) - prio(b.s.kind) || a.i - b.i).map(({ s }, i) => ({ ...s, rank: i + 1 }));
     return layoutArrows(ordered, game.orientation);
-  }, [visible, settings, lineViews, sacrifices, lines, bookMoves, game.orientation]);
+  }, [visible, settings, lineViews, sacrifices, traps, lines, bookMoves, game.orientation]);
 
   const bestWhite = lines[0] ? toWhite(lines[0].score, turn) : null;
 
@@ -222,7 +229,7 @@ export function AnalysisPage() {
       `Stockfish 19${an.flavor === 'lite-single' ? ' Lite' : ''}`,
       depth ? `Tiefe ${depth}` : '',
       nps ? `${(nps / 1000).toFixed(0)} kN/s` : '',
-      an.paused ? 'pausiert' : an.phase === 'sacrifice' ? 'Opferprüfung' : an.searching ? 'rechnet' : '',
+      an.paused ? 'pausiert' : an.phase === 'trap' ? 'Fallensuche' : an.phase === 'sacrifice' ? 'Opferprüfung' : an.searching ? 'rechnet' : '',
     ].filter(Boolean).join(' · ');
   }
 
@@ -275,6 +282,15 @@ export function AnalysisPage() {
           </div>
         )}
 
+        {visible && bookMoves.length === 0 && traps.length > 0 && (
+          <div className="book-hints" aria-label="Fallen">
+            {traps.map((t) => (
+              <div key={t.uci}>
+                <span className="san" style={{ color: settings.arrowColors.trap }}>Falle {t.san}</span> nur {t.replySan} hält{t.risky ? ' · riskant' : ''}{lines[0]?.pv[0] === t.uci ? ' · auch bester Zug' : ''}
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="sheet-moves">
           <MoveList tree={game.tree} currentId={game.currentId} onSelect={game.goTo} onDelete={game.deleteVariation} onPromote={game.promote} />
@@ -300,11 +316,15 @@ export function AnalysisPage() {
 
           {settings.analysisOn && (
             <details className="details" open={detailsOpen} onToggle={(e) => setDetailsOpen((e.target as HTMLDetailsElement).open)}>
-              <summary>Engine-Varianten, Opfer &amp; Buchzüge</summary>
+              <summary>Engine-Varianten, Fallen, Opfer &amp; Buchzüge</summary>
               <div className="analysis-sections">
                 <section>
                   <h3>Engine · MultiPV {settings.multipv}</h3>
                   <EngineLines fen={fen} turn={turn} views={lineViews} settings={settings} onPlay={playUci} stale={an.linesFromCache} />
+                </section>
+                <section>
+                  <h3>Fallen</h3>
+                  <TrapPanel fen={fen} turn={turn} traps={traps} phase={an.phase} done={an.fen === fen && an.trapsDone} settings={settings} onPlay={playUci} />
                 </section>
                 <section>
                   <h3>Opfer-Analyse</h3>

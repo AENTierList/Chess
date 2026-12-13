@@ -22,7 +22,7 @@ export interface EngineLine {
   pv: string[];
 }
 
-export type MoveTag = 'brilliant' | 'best' | 'tactical' | 'sacrifice' | 'book';
+export type MoveTag = 'brilliant' | 'best' | 'trap' | 'sacrifice' | 'book';
 export type ArrowKind = MoveTag | 'candidate';
 
 export type SacrificeClass = 'brilliant' | 'sound' | 'practical' | 'unsound';
@@ -56,6 +56,25 @@ export interface SacrificeResult {
   refutation?: string;
   practical: PracticalFeatures;
   stage: 'quick' | 'deep';
+}
+
+/** A quiet move after which the opponent has exactly one good reply (scores: mover's view). */
+export interface TrapResult {
+  uci: string;
+  san: string;
+  /** the only good reply */
+  reply: string;
+  replySan: string;
+  /** evaluation if the opponent finds the reply */
+  score: Score;
+  /** evaluation after the second best reply, i.e. at least this after any wrong one */
+  wrongScore: Score;
+  /** cost compared with the best move if the reply is found */
+  lossCp: number;
+  /** found with the looser rules for already bad positions */
+  risky: boolean;
+  depth: number;
+  pv: string[];
 }
 
 export interface PracticalFeatures {

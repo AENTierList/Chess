@@ -28,6 +28,8 @@ export interface Settings {
   showArrows: boolean;
   showBookArrows: boolean;
   showSacrificeArrows: boolean;
+  /** search for traps and show them */
+  showTraps: boolean;
   maxArrows: number;
   arrowColors: Record<ArrowKind, string>;
   arrowPriority: ArrowKind[];
@@ -47,7 +49,7 @@ export interface Settings {
 export const ARROW_LABELS: Record<ArrowKind, string> = {
   brilliant: 'Brilliant',
   best: 'Bester Zug',
-  tactical: 'Taktik',
+  trap: 'Falle',
   sacrifice: 'Opfer',
   book: 'Buch',
   candidate: 'Kandidat',
@@ -70,17 +72,18 @@ export const DEFAULT_SETTINGS: Settings = {
   showArrows: true,
   showBookArrows: true,
   showSacrificeArrows: true,
+  showTraps: true,
   maxArrows: 6,
   arrowColors: {
     brilliant: '#1fd1e6',
     best: '#3d7fff',
-    tactical: '#f2c230',
+    trap: '#f2c230',
     sacrifice: '#a35cff',
     book: '#9a6a3c',
     candidate: '#8a93a6',
   },
   // Book moves rank above the engine's best move (owner's preference).
-  arrowPriority: ['brilliant', 'sacrifice', 'book', 'best', 'tactical', 'candidate'],
+  arrowPriority: ['brilliant', 'sacrifice', 'book', 'best', 'trap', 'candidate'],
   arrowPriorityRev: ARROW_PRIORITY_REV,
   showCoordinates: true,
   hintLimit: 0,
@@ -115,10 +118,12 @@ export function sanitizeSettings(raw: Partial<Settings> | null | undefined): Set
   if (!['auto', 'full', 'lite'].includes(s.engineFlavor)) s.engineFlavor = d.engineFlavor;
   if (!['infinite', 'depth', 'time'].includes(s.limitMode)) s.limitMode = d.limitMode;
   if (!['off', 'low', 'medium', 'high'].includes(s.sacrificeIntensity)) s.sacrificeIntensity = d.sacrificeIntensity;
-  s.arrowColors = { ...d.arrowColors, ...(raw?.arrowColors ?? {}) };
+  // The yellow "tactical" arrows were replaced by traps: carry over a stored colour and rank.
+  const { tactical, ...colors } = (raw?.arrowColors ?? {}) as Record<string, string>;
+  s.arrowColors = { ...d.arrowColors, ...(tactical ? { trap: tactical } : {}), ...colors };
   // Lists saved under an older default revision are reset to the current default.
   const current = raw?.arrowPriorityRev === ARROW_PRIORITY_REV;
-  const prio = current && Array.isArray(raw?.arrowPriority) ? raw!.arrowPriority.filter((k) => k in d.arrowColors) : [];
+  const prio = current && Array.isArray(raw?.arrowPriority) ? raw!.arrowPriority.map((k) => ((k as string) === 'tactical' ? 'trap' : k)).filter((k) => k in d.arrowColors) : [];
   s.arrowPriorityRev = ARROW_PRIORITY_REV;
   s.arrowPriority = [...new Set([...prio, ...d.arrowPriority])] as Settings['arrowPriority'];
   s.style = { ...d.style, ...(raw?.style ?? {}) };

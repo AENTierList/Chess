@@ -37,7 +37,8 @@ src/
     AnalysisScheduler.ts   steuert die eine Engine-Instanz: MultiPV → Opferphase → weiter
     material.ts            Material-/Quiescence-Prüfung aller legalen Züge
     sacrifices/            Kandidatenauswahl, Widerlegung, Praxis-Merkmale, Klassifizierung
-    classification/        Tags (best, tactical, sacrifice, brilliant, book) und Farbpriorität (Standard: Brilliant > Opfer > Buch > Bester > Taktik)
+    classification/        Tags (best, trap, sacrifice, brilliant, book) und Farbpriorität (Standard: Brilliant > Opfer > Buch > Bester > Falle)
+    traps/                 Fallensuche
     arrows/                Pfeil-Layout (Versatz, L-Form für Springer, Rangfolge)
   books/               Standardbücher (wörtlich übernommen), Buch-Index (Buchzüge nur für die Farbe der jeweiligen Linie), Lichess-Namen
   chess/               Positionen, FEN, Spielbaum mit Varianten, PGN-Parser/Export
@@ -61,6 +62,18 @@ data/lichess/          Lichess chess-openings (CC0), gepinnter Commit
 **Engine-Steuerung:** `EngineController` serialisiert die gesamte UCI-Kommunikation. Es läuft immer nur eine Suche; bei Positionswechsel wird `stop` gesendet und die neue Suche erst nach dem `bestmove` der alten gestartet. Veraltete Ergebnisse werden als `cancelled` verworfen, sodass `info`-Zeilen nie der falschen Stellung zugeordnet werden. Es existiert genau eine Engine-Instanz; ein Neustart beendet die alte vollständig (`quit` + `terminate`).
 
 **Objektiv vs. praktisch:** Die MultiPV-Liste und die Evaluation Bar zeigen unveränderte Stockfish-Werte in Stockfishs Reihenfolge. Tags, Pfeilfarben und die Opfer-Klassifizierung sind zusätzliche Beschriftungen und werden getrennt angezeigt.
+
+### Fallensuche (gelbe Pfeile)
+
+Eine Falle ist ein ruhiger Zug (kein Schlagen, Schach oder Umwandlung), auf den der Gegner genau eine gute Antwort hat. Stockfish sucht zuerst alle spielbaren ruhigen Züge, prüft dann je Zug die zwei besten Antworten und bestätigt Treffer mit einer längeren Suche. Zahlen aus Sicht des Spielers, der die Falle stellt:
+
+| | normal | Stellung ≤ −2,00 („riskant“) |
+|---|---|---|
+| höchstens schwächer als der beste Zug | 0,80 | 2,00 |
+| Bewertung nach jeder falschen Antwort | ≥ +1,00 | ≥ −0,50 |
+| Abstand beste/zweitbeste Antwort | ≥ 1,00 | ≥ 2,00 |
+
+Nicht gezählt werden Züge, bei denen die einzige gute Antwort ein Schlagzug ist, nur eine Antwort legal ist, die Antwort Matt erzwingt oder die Stellung auch nach der richtigen Antwort über +1,00 steht. Höchstens drei Fallen werden gezeigt. Je mehr die Falle kostet, wenn der Gegner die Antwort findet, desto durchsichtiger ist der Pfeil. Die Suche dauert etwa 4–6 Sekunden und läuft vor der Opferprüfung.
 
 ### Opfererkennung (Sacrifice Detection)
 

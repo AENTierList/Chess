@@ -111,7 +111,7 @@ describe('settings', () => {
     expect(s.multipv).toBe(10);
     expect(s.hashMb).toBe(1);
     expect(s.engineFlavor).toBe('auto');
-    expect(s.arrowPriority[0]).toBe('tactical');
+    expect(s.arrowPriority[0]).toBe('trap'); // the old "tactical" became "trap"
     expect(s.arrowPriority).toHaveLength(DEFAULT_SETTINGS.arrowPriority.length);
     expect(DEFAULT_SETTINGS.multipv).toBe(5);
   });

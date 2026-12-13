@@ -4,11 +4,12 @@ import { chooseFlavor, loadEngine, type LoadProgress, type LoadedEngine, type En
 import { AnalysisClient } from '../workers/analysisClient';
 import type { MoveFacts } from './material';
 import { classifySacrifice, isImmediatelyRefuted, practicalFeatures, selectSacrificeCandidates, thresholdsFor } from './sacrifices/sacrifices';
+import { findTraps } from './traps/traps';
 import { SACRIFICE_BUDGET, type Settings } from '../settings/settings';
 import { positionKey, uciLineToSan } from '../chess/position';
 import { scoreToCp } from '../engine/uci';
 import { getCachedSacrifice, putCachedSacrifice } from '../storage/repos';
-import type { EngineLine, SacrificeResult } from '../types';
+import type { EngineLine, SacrificeResult, TrapResult } from '../types';
 
 export interface AnalysisState {
   engineStatus: 'idle' | 'loading' | 'ready' | 'error';
@@ -24,12 +25,15 @@ export interface AnalysisState {
   linesFromCache: boolean;
   searching: boolean;
   paused: boolean;
-  phase: 'idle' | 'main' | 'sacrifice' | 'done';
+  phase: 'idle' | 'main' | 'trap' | 'sacrifice' | 'done';
   facts: MoveFacts[] | null;
   sacrifices: SacrificeResult[];
   sacProgress: { checked: number; total: number };
   /** the sacrifice phase finished for the current position */
   sacDone: boolean;
+  traps: TrapResult[];
+  /** the trap search finished for the current position */
+  trapsDone: boolean;
   /** shown when the engine had to fall back to a simpler build */
   notice: string | null;
 }
@@ -52,6 +56,8 @@ const initialState: AnalysisState = {
   sacrifices: [],
   sacProgress: { checked: 0, total: 0 },
   sacDone: false,
+  traps: [],
+  trapsDone: false,
   notice: null,
 };
 
@@ -72,7 +78,8 @@ function storedFallback(): EngineFlavorId | null {
 /**
  * Orchestrates the single Stockfish instance:
  * 1. main MultiPV analysis of the current position (objective, untouched engine output),
- * 2. a time-boxed sacrifice phase that runs forced-move searches (`searchmoves`) for
+ * 2. a short trap search (quiet moves with only one good reply) and a time-boxed sacrifice
+ *    phase that runs forced-move searches (`searchmoves`) for
  *    candidates outside the MultiPV list, then
  * 3. resumes the main analysis (infinite mode).
  * Every position change increments a generation counter; work of older generations is
@@ -89,6 +96,7 @@ export class AnalysisScheduler {
   private emitTimer: ReturnType<typeof setTimeout> | null = null;
   private lineCache = new Map<string, EngineLine[]>();
   private sacMemo = new Map<string, SacrificeResult>();
+  private trapMemo = new Map<string, TrapResult[]>();
   private active = true;
   private watchdog: ReturnType<typeof setTimeout> | null = null;
 
@@ -237,6 +245,7 @@ export class AnalysisScheduler {
       prev.depth !== next.depth ||
       prev.movetimeMs !== next.movetimeMs ||
       prev.sacrificeIntensity !== next.sacrificeIntensity ||
+      prev.showTraps !== next.showTraps ||
       prev.sacrificeTriggerDepth !== next.sacrificeTriggerDepth ||
       prev.style.aggression !== next.style.aggression ||
       prev.style.includePawnSacrifices !== next.style.includePawnSacrifices;
@@ -280,6 +289,7 @@ export class AnalysisScheduler {
     const key = positionKey(fen);
     const cached = this.lineCache.get(key);
     const changed = fen !== this.state.fen;
+    const traps = this.settings.showTraps ? this.trapMemo.get(key) : undefined;
     this.set(
       {
         fen,
@@ -289,6 +299,8 @@ export class AnalysisScheduler {
         sacrifices: changed ? [] : this.state.sacrifices,
         sacProgress: { checked: 0, total: 0 },
         sacDone: changed ? false : this.state.sacDone,
+        traps: traps ?? [],
+        trapsDone: !!traps,
         phase: 'main',
       },
       true,
@@ -323,7 +335,7 @@ export class AnalysisScheduler {
     const base: SearchParams = { fen, multipv: s.multipv };
     const main: SearchParams =
       s.limitMode === 'depth' ? { ...base, depth: s.depth } : s.limitMode === 'time' ? { ...base, movetime: s.movetimeMs } : { ...base, infinite: true };
-    let sacStarted = s.sacrificeIntensity === 'off';
+    let extrasStarted = s.sacrificeIntensity === 'off' && !s.showTraps;
     let lastDepth = 0;
     const onInfo = (lines: EngineLine[]) => {
       if (gen !== this.gen) return;
@@ -341,10 +353,10 @@ export class AnalysisScheduler {
         if (this.lineCache.size > 400) this.lineCache.delete(this.lineCache.keys().next().value!);
         this.updateMultiPvSacrifices(fen);
       }
-      // In infinite mode the sacrifice phase interrupts the main search once it is deep enough.
-      if (!sacStarted && s.limitMode === 'infinite' && d >= s.sacrificeTriggerDepth) {
-        sacStarted = true;
-        this.runSacrificePhase(gen, fen).then(() => {
+      // In infinite mode the trap and sacrifice phases interrupt the main search once it is deep enough.
+      if (!extrasStarted && s.limitMode === 'infinite' && d >= s.sacrificeTriggerDepth) {
+        extrasStarted = true;
+        this.runExtras(gen, fen).then(() => {
           if (gen === this.gen) {
             this.set({ sacDone: true });
             this.set({ phase: 'main', searching: true });
@@ -358,9 +370,9 @@ export class AnalysisScheduler {
     const r = await engine.search(main, onInfo);
     if (gen === this.gen) this.clearWatchdog();
     if (gen !== this.gen || r.cancelled) return;
-    if (!sacStarted) {
-      sacStarted = true;
-      await this.runSacrificePhase(gen, fen);
+    if (!extrasStarted) {
+      extrasStarted = true;
+      await this.runExtras(gen, fen);
       if (gen === this.gen) this.set({ sacDone: true });
     }
     this.onMainDone(gen, false);
@@ -402,6 +414,32 @@ export class AnalysisScheduler {
     }
     const extra = this.state.sacrifices.filter((r) => !this.state.lines.some((l) => l.pv[0] === r.uci));
     this.set({ sacrifices: [...fromLines, ...extra] });
+  }
+
+  private async runExtras(gen: number, fen: string) {
+    await this.runTrapPhase(gen, fen);
+    if (gen === this.gen) await this.runSacrificePhase(gen, fen);
+  }
+
+  private async runTrapPhase(gen: number, fen: string) {
+    const best = this.state.lines[0]?.score;
+    if (!this.settings.showTraps || this.state.trapsDone || !this.engine || !best) return;
+    const facts = this.state.facts ?? (await this.client.facts(fen).catch(() => null));
+    if (!facts || gen !== this.gen) return;
+    this.set({ phase: 'trap' }, true);
+    const engine = this.engine;
+    const found = await findTraps({
+      fen,
+      facts,
+      best,
+      // Never start a search for a position the user has already left.
+      search: (p) => (gen === this.gen ? engine.search(p) : Promise.resolve({ bestmove: null, lines: [], stopped: true, cancelled: true })),
+      onProgress: (traps) => gen === this.gen && this.set({ traps }),
+    });
+    if (!found || gen !== this.gen) return;
+    this.trapMemo.set(positionKey(fen), found);
+    if (this.trapMemo.size > 400) this.trapMemo.delete(this.trapMemo.keys().next().value!);
+    this.set({ traps: found, trapsDone: true });
   }
 
   private async runSacrificePhase(gen: number, fen: string) {
