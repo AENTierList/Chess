@@ -364,7 +364,7 @@ export function AnalysisPage() {
           title={settings.analysisOn ? 'Analyse ist eingeschaltet – Züge werden schon gezeigt' : hintBlocked ? 'Hint-Limit für diese Partie erreicht' : 'Gedrückt halten, um die Analyse einzublenden'}
           {...holdHandlers}
         >
-          Save
+          Reset
           {settings.hintLimit > 0 && !settings.analysisOn && <span className="badge">{game.hintsUsed}/{settings.hintLimit}</span>}
         </button>
       </nav>
@@ -381,7 +381,6 @@ export function AnalysisPage() {
               <button className="icon-btn" onClick={game.forward} aria-label="Zug vor">▶</button>
               <button className="icon-btn" onClick={game.toEnd} aria-label="Zum Ende">⏭</button>
             </div>
-            <p className="muted small">Hints in dieser Partie: {game.hintsUsed}{settings.hintLimit > 0 ? ` von ${settings.hintLimit}` : ''}</p>
           </div>
         </Modal>
       )}
@@ -421,7 +420,6 @@ export function AnalysisPage() {
             <button className={'toggle ' + (settings.analysisOn ? 'on' : 'off')} aria-pressed={settings.analysisOn} onClick={() => update({ analysisOn: !settings.analysisOn })}>
               ANALYSIS {settings.analysisOn ? 'ON' : 'OFF'}
             </button>
-            <p className="muted small">ON: Pfeile, Bewertung und Varianten immer sichtbar. OFF: nur solange „Save“ gedrückt gehalten wird.</p>
             <button className="menu-item" onClick={() => switchMode(!coMode)}>
               {coMode ? '‹ Zurück zur Hauptpartie' : 'Co-Analysis'}
               {!coMode && <span className="menu-sub">Eigenes Brett mit Stellungs-Editor und Screenshot</span>}

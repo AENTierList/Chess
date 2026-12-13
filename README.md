@@ -14,13 +14,13 @@ Browserbasierte Schachanalyse mit **Stockfish 19 (WebAssembly)**, MultiPV, farbi
 | Stockfish 19 WASM im Web Worker, UCI, Threads/Hash/MultiPV (1–10, Standard 5), Tiefe/Zeit/unbegrenzt | ✅ |
 | Evaluation Bar (Weiß-Perspektive, Matt `M3`/`-M2`, folgt der Brettdrehung) | ✅ |
 | MultiPV-Kandidaten mit Bewertung, Hauptvariante, Tags und SVG-Pfeilen | ✅ |
-| Handy-Layout: Brett oben, Notation darunter, untere Leiste `Game` · `Rotate Board` · `Takeback` (löscht den letzten Zug) · `Save`, Menü (☰) für Analyse-Schalter, Einstellungen und Bücher; als Web-App zum Startbildschirm hinzufügbar | ✅ |
+| Handy-Layout: Brett oben, Notation darunter, untere Leiste `Game` · `Rotate Board` · `Takeback` (löscht den letzten Zug) · `Reset`, Menü (☰) für Analyse-Schalter, Einstellungen und Bücher; als Web-App zum Startbildschirm hinzufügbar | ✅ |
 | `ANALYSIS ON/OFF` im Menü (blendet Pfeile, Bewertung, Eröffnungsname und Infos komplett aus) | ✅ |
 | Engine-Watchdog: liefert eine Suche 10 s lang keine Ausgabe (z. B. Mehrkern-WASM auf manchen Handys), wird automatisch auf Einkern bzw. Lite umgeschaltet und das Gerät gemerkt | ✅ |
 | Bewertungsblock: Balken, Zahl aus Sicht der unten stehenden Seite, Einschätzung in Worten (ausgeglichen … steht auf Gewinn, Matt in N) | ✅ |
 | Charakter des letzten Zugs (Offensiv, Defensiv, Positionell, Abtausch, Opfer, Matt) – regelbasiert aus Schach, Material nach Schlagabtausch, neuen und parierten Drohungen | ✅ |
 | Co-Analysis (Menü): zweites, unabhängiges Analysebrett mit denselben Büchern und derselben Engine. Über `Stellung` lässt sich eine Position von Hand aufbauen oder aus einem Screenshot lesen | ✅ |
-| `Save`-Button (nur Gedrückthalten, sofortiges Ausblenden beim Loslassen, Hint-Zähler und -Limit pro Partie) | ✅ |
+| `Reset`-Button (nur Gedrückthalten, sofortiges Ausblenden beim Loslassen, Hint-Zähler und -Limit pro Partie) | ✅ |
 | Opfererkennung außerhalb der MultiPV-Liste mit Widerlegungsprüfung und Klassifizierung | ✅ |
 | Spielstil-Profil (Aggressivität, Bauernopfer) – beeinflusst nur die praktische Einstufung | ✅ |
 | Eröffnungsbücher (Main, Gambit, Trap), mehrere Bücher, Gewichtung, eigene Varianten, PGN-Import, Transpositionen | ✅ |
