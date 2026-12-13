@@ -134,6 +134,13 @@ export function AnalysisPage() {
   const sacrifices = an.fen === fen ? an.sacrifices : [];
   const traps = an.fen === fen && settings.showTraps ? an.traps : [];
 
+  // Co-analysis: the engine's best move stays recognisable even if it is a book move.
+  const arrowPriority = useMemo(() => {
+    const p = settings.arrowPriority;
+    if (!coMode || p.indexOf('best') < p.indexOf('book')) return p;
+    return p.filter((k) => k !== 'best').flatMap((k) => (k === 'book' ? ['best' as const, k] : [k]));
+  }, [coMode, settings.arrowPriority]);
+
   const lineViews: LineView[] = useMemo(() => {
     const best = lines[0];
     return lines.map((line) => {
@@ -146,15 +153,15 @@ export function AnalysisPage() {
         inBook: bookMoves.some((b) => b.uci === uci),
         sacrifice: sacrifices.find((s) => s.uci === uci),
       });
-      return { line, tags, kindColor: settings.arrowColors[arrowKindFor(tags, settings.arrowPriority)] };
+      return { line, tags, kindColor: settings.arrowColors[arrowKindFor(tags, arrowPriority)] };
     });
-  }, [lines, traps, bookMoves, sacrifices, settings.arrowColors, settings.arrowPriority]);
+  }, [lines, traps, bookMoves, sacrifices, settings.arrowColors, arrowPriority]);
 
   const arrows = useMemo(() => {
     if (!visible || !settings.showArrows) return [];
     const specs: ArrowSpec[] = [];
     lineViews.slice(0, settings.maxArrows).forEach((v, i) => {
-      const kind = arrowKindFor(v.tags, settings.arrowPriority);
+      const kind = arrowKindFor(v.tags, arrowPriority);
       const trap = kind === 'trap' ? traps.find((t) => t.uci === v.line.pv[0]) : undefined;
       specs.push({ uci: v.line.pv[0], kind, color: settings.arrowColors[kind], rank: i + 1, opacity: trap && trapOpacity(trap.lossCp) });
     });
@@ -163,7 +170,7 @@ export function AnalysisPage() {
       for (const s of sacrifices.filter((x) => x.classification !== 'unsound' && !lines.some((l) => l.pv[0] === x.uci)).slice(0, 4)) {
         const tags: MoveTag[] = s.classification === 'brilliant' ? ['sacrifice', 'brilliant'] : ['sacrifice'];
         if (bookMoves.some((b) => b.uci === s.uci)) tags.push('book');
-        const kind = arrowKindFor(tags, settings.arrowPriority);
+        const kind = arrowKindFor(tags, arrowPriority);
         specs.push({ uci: s.uci, kind, color: settings.arrowColors[kind], rank: rank++ });
       }
     }
@@ -177,17 +184,18 @@ export function AnalysisPage() {
         specs.push({ uci: b.uci, kind: 'book', color: settings.arrowColors.book, rank: rank++ });
       }
     }
-    // While the position is in the book, only book moves are shown (owner's preference).
-    const bookOnly = settings.showBookArrows && bookMoves.length > 0;
+    // Main board: while the position is in the book, only book moves are shown (owner's
+    // preference). The co-analysis board always shows the engine's moves as well.
+    const bookOnly = !coMode && settings.showBookArrows && bookMoves.length > 0;
     const shown = bookOnly ? specs.filter((s) => bookMoves.some((b) => b.uci === s.uci)) : specs;
     // Draw by priority: the kind that ranks higher in the user's list gets the stronger arrow.
     const prio = (k: ArrowSpec['kind']) => {
-      const i = settings.arrowPriority.indexOf(k);
+      const i = arrowPriority.indexOf(k);
       return i < 0 ? 99 : i;
     };
     const ordered = shown.map((s, i) => ({ s, i })).sort((a, b) => prio(a.s.kind) - prio(b.s.kind) || a.i - b.i).map(({ s }, i) => ({ ...s, rank: i + 1 }));
     return layoutArrows(ordered, game.orientation);
-  }, [visible, settings, lineViews, sacrifices, traps, lines, bookMoves, game.orientation]);
+  }, [visible, settings, lineViews, sacrifices, traps, lines, bookMoves, game.orientation, coMode, arrowPriority]);
 
   const bestWhite = lines[0] ? toWhite(lines[0].score, turn) : null;
 
@@ -267,7 +275,7 @@ export function AnalysisPage() {
           </button>
         </header>
 
-        {visible && bookMoves.length > 1 && (
+        {visible && bookMoves.length > (coMode ? 0 : 1) && (
           <div className="book-hints" aria-label="Buchzüge und ihre Eröffnungen">
             {bookMoves.map((b) => {
               const names = [...new Set(b.books.flatMap((x) => x.lines))];
@@ -282,7 +290,7 @@ export function AnalysisPage() {
           </div>
         )}
 
-        {visible && bookMoves.length === 0 && traps.length > 0 && (
+        {visible && (coMode || bookMoves.length === 0) && traps.length > 0 && (
           <div className="book-hints" aria-label="Fallen">
             {traps.map((t) => (
               <div key={t.uci}>

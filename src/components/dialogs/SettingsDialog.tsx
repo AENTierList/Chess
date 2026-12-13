@@ -122,7 +122,7 @@ export function SettingsDialog({ settings: s, update, engine, onRestartEngine, o
             <input type="checkbox" checked={s.showTraps} onChange={(e) => update({ showTraps: e.target.checked })} /> Fallen suchen und anzeigen
           </label>
           <label className="check">
-            <input type="checkbox" checked={s.showBookArrows} onChange={(e) => update({ showBookArrows: e.target.checked })} /> Buchpfeile (in Buchstellungen nur Buchzüge)
+            <input type="checkbox" checked={s.showBookArrows} onChange={(e) => update({ showBookArrows: e.target.checked })} /> Buchpfeile (Hauptbrett: in Buchstellungen nur Buchzüge)
           </label>
           <label className="check">
             <input type="checkbox" checked={s.showCoordinates} onChange={(e) => update({ showCoordinates: e.target.checked })} /> Koordinaten
