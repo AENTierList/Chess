@@ -129,7 +129,10 @@ export function AnalysisPage() {
   const matedSide = chess.isCheckmate() ? turn : null;
   const gameOverText = chess.isCheckmate() ? 'Schachmatt' : chess.isStalemate() ? 'Patt' : chess.isInsufficientMaterial() ? 'Remis (ungenügendes Material)' : chess.isThreefoldRepetition() ? 'Dreifache Wiederholung' : chess.isDrawByFiftyMoves() ? '50-Züge-Regel' : null;
 
-  const bookMoves = useMemo(() => lookupBooks(compiled, books, fen), [compiled, books, fen]);
+  // Main board: the side at the bottom is the active one. Book moves count only on its turn; on
+  // the opponent's turn the normal engine arrows are shown. Co-analysis: both sides.
+  const bookSide = coMode || turn === game.orientation;
+  const bookMoves = useMemo(() => (bookSide ? lookupBooks(compiled, books, fen) : []), [bookSide, compiled, books, fen]);
   const lines = an.fen === fen ? an.lines : [];
   const sacrifices = an.fen === fen ? an.sacrifices : [];
   const traps = an.fen === fen && settings.showTraps ? an.traps : [];
@@ -343,7 +346,7 @@ export function AnalysisPage() {
                 <section>
                   <h3>Buchzüge</h3>
                   {bookMoves.length === 0 ? (
-                    <p className="muted small">Kein Buchzug in aktivierten Büchern.</p>
+                    <p className="muted small">{bookSide ? 'Kein Buchzug in aktivierten Büchern.' : 'Buchzüge gibt es hier nur für die Farbe, die unten steht.'}</p>
                   ) : (
                     <ul className="book-moves">
                       {bookMoves.map((b) => (
