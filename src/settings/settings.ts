@@ -36,6 +36,8 @@ export interface Settings {
   /** revision of the default priority the stored list was based on */
   arrowPriorityRev: number;
   showCoordinates: boolean;
+  /** swap the places of "Game" and "Reset" in the bottom bar (e.g. for left-handers) */
+  swapGameReset: boolean;
   // hints
   hintLimit: number; // 0 = unlimited
   // sacrifice analysis
@@ -73,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showBookArrows: true,
   showSacrificeArrows: true,
   showTraps: true,
+  swapGameReset: false,
   maxArrows: 6,
   arrowColors: {
     brilliant: '#1fd1e6',

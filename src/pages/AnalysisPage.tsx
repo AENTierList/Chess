@@ -27,6 +27,8 @@ import { TrapPanel } from '../components/analysis/TrapPanel';
 import { identifyOpening, loadOpeningNames, type OpeningName } from '../books/lichess';
 import { toWhite } from '../engine/uci';
 import { START_FEN, sideToMove } from '../chess/position';
+import { capturedPieces } from '../chess/captured';
+import { CapturedRow } from '../components/board/CapturedRow';
 import { setupFromFen } from '../chess/setup';
 import { readScreenshot, type Screenshot } from '../vision/screenshot';
 import type { Color, MoveTag } from '../types';
@@ -242,17 +244,36 @@ export function AnalysisPage() {
       `Stockfish 19${an.flavor === 'lite-single' ? ' Lite' : ''}`,
       depth ? `Tiefe ${depth}` : '',
       nps ? `${(nps / 1000).toFixed(0)} kN/s` : '',
-      an.paused ? 'pausiert' : an.phase === 'trap' ? 'Fallensuche' : an.phase === 'sacrifice' ? 'Opferprüfung' : an.searching ? 'rechnet' : '',
+      an.paused ? 'pausiert' : an.away ? 'pausiert, App nicht in Benutzung' : an.settled ? 'fertig, Ergebnis steht' : an.phase === 'trap' ? 'Fallensuche' : an.phase === 'sacrifice' ? 'Opferprüfung' : an.searching ? 'rechnet' : '',
     ].filter(Boolean).join(' · ');
   }
+
+  const captured = useMemo(() => capturedPieces(fen), [fen]);
+  const bottomSide = game.orientation;
+  const topSide = bottomSide === 'w' ? 'b' : 'w';
 
   const openingTitle = opening ? `${opening.eco} ${opening.name}` : game.path.length ? 'Notation' : fen === START_FEN ? 'Ausgangsstellung' : 'Eigene Stellung';
   const idleTitle = coMode ? 'Co-Analysis' : 'Notation';
   const closeMenu = () => setDialog(null);
 
+  // Bottom bar: "Game" and "Reset" can swap places (menu switch, e.g. for left-handers).
+  const gameButton = coMode ? <button onClick={openPositionMenu}>Stellung</button> : <button onClick={() => setDialog('game')}>Game</button>;
+  const resetButton = (
+    <button
+      className={'hold-btn' + (holding ? ' holding' : '') + (settings.analysisOn ? ' always' : '')}
+      disabled={settings.analysisOn || (hintBlocked && !holding)}
+      title={settings.analysisOn ? 'Analyse ist eingeschaltet – Züge werden schon gezeigt' : hintBlocked ? 'Hint-Limit für diese Partie erreicht' : 'Gedrückt halten, um die Analyse einzublenden'}
+      {...holdHandlers}
+    >
+      Reset
+      {settings.hintLimit > 0 && !settings.analysisOn && <span className="badge">{game.hintsUsed}/{settings.hintLimit}</span>}
+    </button>
+  );
+
   return (
     <div className="app">
       <section className="board-area">
+        <CapturedRow captured={captured} side={topSide} />
         <div className="board-slot">
           <Board
             fen={fen}
@@ -263,6 +284,7 @@ export function AnalysisPage() {
             overlay={<ArrowOverlay arrows={arrows} />}
           />
         </div>
+        <CapturedRow captured={captured} side={bottomSide} />
       </section>
 
       <main className="sheet">
@@ -368,18 +390,11 @@ export function AnalysisPage() {
       </main>
 
       <nav className="bottombar" aria-label="Aktionen">
-        {coMode ? <button onClick={openPositionMenu}>Stellung</button> : <button onClick={() => setDialog('game')}>Game</button>}
+        {!settings.swapGameReset && gameButton}
+        {settings.swapGameReset && resetButton}
         <button onClick={game.flip}>Rotate Board</button>
         <button onClick={() => game.deleteVariation(game.currentId)} disabled={!game.current.parent} title="Letzten Zug löschen">Takeback</button>
-        <button
-          className={'hold-btn' + (holding ? ' holding' : '') + (settings.analysisOn ? ' always' : '')}
-          disabled={settings.analysisOn || (hintBlocked && !holding)}
-          title={settings.analysisOn ? 'Analyse ist eingeschaltet – Züge werden schon gezeigt' : hintBlocked ? 'Hint-Limit für diese Partie erreicht' : 'Gedrückt halten, um die Analyse einzublenden'}
-          {...holdHandlers}
-        >
-          Reset
-          {settings.hintLimit > 0 && !settings.analysisOn && <span className="badge">{game.hintsUsed}/{settings.hintLimit}</span>}
-        </button>
+        {settings.swapGameReset ? gameButton : resetButton}
       </nav>
 
       {dialog === 'game' && (
@@ -433,6 +448,10 @@ export function AnalysisPage() {
             <button className={'toggle ' + (settings.analysisOn ? 'on' : 'off')} aria-pressed={settings.analysisOn} onClick={() => update({ analysisOn: !settings.analysisOn })}>
               ANALYSIS {settings.analysisOn ? 'ON' : 'OFF'}
             </button>
+            <label className="switch-row">
+              <span>Reset und Game tauschen</span>
+              <input type="checkbox" role="switch" checked={settings.swapGameReset} onChange={(e) => update({ swapGameReset: e.target.checked })} />
+            </label>
             <button className="menu-item" onClick={() => switchMode(!coMode)}>
               {coMode ? '‹ Zurück zur Hauptpartie' : 'Co-Analysis'}
               {!coMode && <span className="menu-sub">Eigenes Brett mit Stellungs-Editor und Screenshot</span>}
@@ -444,6 +463,8 @@ export function AnalysisPage() {
               <span className="muted small grow">{engineStatus || 'Engine startet …'}</span>
               {an.engineStatus === 'error' ? (
                 <button className="btn small" onClick={() => scheduler.restartEngine()}>Neu starten</button>
+              ) : an.settled && !an.paused ? (
+                <button className="btn small" onClick={() => scheduler.continueSearch()}>Weiterrechnen</button>
               ) : (
                 <button className="btn small" onClick={() => (an.paused ? scheduler.resume() : scheduler.pause())} disabled={an.engineStatus !== 'ready'}>
                   {an.paused ? 'Fortsetzen' : 'Pausieren'}

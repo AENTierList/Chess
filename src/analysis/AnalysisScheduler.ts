@@ -8,6 +8,7 @@ import { findTraps } from './traps/traps';
 import { SACRIFICE_BUDGET, type Settings } from '../settings/settings';
 import { positionKey, uciLineToSan } from '../chess/position';
 import { scoreToCp } from '../engine/uci';
+import { isSettled, type DepthSample } from './settle/settle';
 import { getCachedSacrifice, putCachedSacrifice } from '../storage/repos';
 import type { EngineLine, SacrificeResult, TrapResult } from '../types';
 
@@ -25,6 +26,10 @@ export interface AnalysisState {
   linesFromCache: boolean;
   searching: boolean;
   paused: boolean;
+  /** the main search stopped because its result had settled (battery saver) */
+  settled: boolean;
+  /** paused because the app is in the background or untouched for a while */
+  away: boolean;
   phase: 'idle' | 'main' | 'trap' | 'sacrifice' | 'done';
   facts: MoveFacts[] | null;
   sacrifices: SacrificeResult[];
@@ -51,6 +56,8 @@ const initialState: AnalysisState = {
   linesFromCache: false,
   searching: false,
   paused: false,
+  settled: false,
+  away: false,
   phase: 'idle',
   facts: null,
   sacrifices: [],
@@ -98,6 +105,9 @@ export class AnalysisScheduler {
   private sacMemo = new Map<string, SacrificeResult>();
   private trapMemo = new Map<string, TrapResult[]>();
   private active = true;
+  private away = false;
+  /** position for which "Weiterrechnen" switched the settle rule off */
+  private unlimitedKey: string | null = null;
   private watchdog: ReturnType<typeof setTimeout> | null = null;
 
   constructor(settings: Settings) {
@@ -123,7 +133,7 @@ export class AnalysisScheduler {
     this.emitTimer = setTimeout(() => {
       this.emitTimer = null;
       this.listeners.forEach((l) => l(this.state));
-    }, 80);
+    }, 250); // ~4 screen updates per second are enough and save battery
   }
 
   // ---- engine lifecycle ---------------------------------------------------------------
@@ -272,6 +282,29 @@ export class AnalysisScheduler {
     } else if (this.state.fen && !this.state.paused) this.analyze(this.state.fen, true);
   }
 
+  /** Pauses the engine while the app is in the background or has not been touched for a while. */
+  setAway(away: boolean) {
+    if (this.away === away) return;
+    this.away = away;
+    if (away) {
+      const settled = this.state.phase === 'done';
+      this.gen++;
+      this.engine?.stop();
+      this.set({ away, searching: false, phase: settled ? 'done' : 'idle' }, true);
+    } else {
+      this.set({ away }, true);
+      if (this.state.fen && !this.state.paused && this.active && this.state.phase !== 'done') this.analyze(this.state.fen, true);
+    }
+  }
+
+  /** "Weiterrechnen": keep searching the current position without the settle rule. */
+  continueSearch() {
+    if (!this.state.fen) return;
+    this.unlimitedKey = positionKey(this.state.fen);
+    this.set({ settled: false }, true);
+    this.analyze(this.state.fen, true);
+  }
+
   pause() {
     this.gen++;
     this.engine?.stop();
@@ -301,6 +334,7 @@ export class AnalysisScheduler {
         sacDone: changed ? false : this.state.sacDone,
         traps: traps ?? [],
         trapsDone: !!traps,
+        settled: false,
         phase: 'main',
       },
       true,
@@ -314,7 +348,7 @@ export class AnalysisScheduler {
         }
       })
       .catch(() => {});
-    if (!this.engine || this.state.paused || !this.active) {
+    if (!this.engine || this.state.paused || !this.active || this.away) {
       this.set({ searching: false }, true);
       return;
     }
@@ -337,6 +371,10 @@ export class AnalysisScheduler {
       s.limitMode === 'depth' ? { ...base, depth: s.depth } : s.limitMode === 'time' ? { ...base, movetime: s.movetimeMs } : { ...base, infinite: true };
     let extrasStarted = s.sacrificeIntensity === 'off' && !s.showTraps;
     let lastDepth = 0;
+    const started = Date.now();
+    const history: DepthSample[] = [];
+    const settleRule = s.limitMode === 'infinite' && this.unlimitedKey !== positionKey(fen);
+    let settling = false;
     const onInfo = (lines: EngineLine[]) => {
       if (gen !== this.gen) return;
       this.clearWatchdog();
@@ -352,6 +390,14 @@ export class AnalysisScheduler {
         this.lineCache.set(positionKey(fen), next);
         if (this.lineCache.size > 400) this.lineCache.delete(this.lineCache.keys().next().value!);
         this.updateMultiPvSacrifices(fen);
+        if (next[0]?.pv[0]) history.push({ depth: d, move: next[0].pv[0], cp: scoreToCp(next[0].score) });
+        // Battery saver: stop once the result has settled (only after traps and sacrifices).
+        if (settleRule && extrasStarted && !settling && this.state.phase === 'main' && isSettled(history, Date.now() - started)) {
+          settling = true;
+          this.set({ settled: true }, true);
+          void engine.stop();
+          return;
+        }
       }
       // In infinite mode the trap and sacrifice phases interrupt the main search once it is deep enough.
       if (!extrasStarted && s.limitMode === 'infinite' && d >= s.sacrificeTriggerDepth) {

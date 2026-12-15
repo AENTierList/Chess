@@ -14,7 +14,7 @@ Browserbasierte Schachanalyse mit **Stockfish 19 (WebAssembly)**, MultiPV, farbi
 | Stockfish 19 WASM im Web Worker, UCI, Threads/Hash/MultiPV (1–10, Standard 5), Tiefe/Zeit/unbegrenzt | ✅ |
 | Evaluation Bar (Weiß-Perspektive, Matt `M3`/`-M2`, folgt der Brettdrehung) | ✅ |
 | MultiPV-Kandidaten mit Bewertung, Hauptvariante, Tags und SVG-Pfeilen | ✅ |
-| Handy-Layout: Brett oben, Notation darunter, untere Leiste `Game` · `Rotate Board` · `Takeback` (löscht den letzten Zug) · `Reset`, Menü (☰) für Analyse-Schalter, Einstellungen und Bücher; als Web-App zum Startbildschirm hinzufügbar | ✅ |
+| Handy-Layout: Brett oben, Notation darunter, untere Leiste `Game` · `Rotate Board` · `Takeback` (löscht den letzten Zug) · `Reset`, Menü (☰) für Analyse-Schalter, Einstellungen und Bücher; als Web-App zum Startbildschirm hinzufügbar; über und unter dem Brett die geschlagenen Figuren mit Materialvorteil (+X); im Menü lassen sich „Game“ und „Reset“ tauschen | ✅ |
 | `ANALYSIS ON/OFF` im Menü (blendet Pfeile, Bewertung, Eröffnungsname und Infos komplett aus) | ✅ |
 | Engine-Watchdog: liefert eine Suche 10 s lang keine Ausgabe (z. B. Mehrkern-WASM auf manchen Handys), wird automatisch auf Einkern bzw. Lite umgeschaltet und das Gerät gemerkt | ✅ |
 | Bewertungsblock: Balken, Zahl aus Sicht der unten stehenden Seite, Einschätzung in Worten (ausgeglichen … steht auf Gewinn, Matt in N) | ✅ |
@@ -102,6 +102,12 @@ Nicht gezählt werden Züge, bei denen die einzige gute Antwort ein Schlagzug is
 - Gewichtung: standardmäßig die Anzahl der Linien durch einen Zug, pro Stellung manuell überschreibbar (0 blendet den Zug aus).
 - Eigene Bücher und Linien lassen sich anlegen, löschen und per PGN-Datei importieren (auch mehrere Partien pro Datei). Linien mit illegalen Zügen werden abgelehnt.
 - **Lichess-Opening-Library** (CC0): nur für den Eröffnungsnamen oben in der Leiste, unabhängig von den eigenen Büchern.
+
+## Akku sparen
+
+- Im Modus „Unbegrenzt“ hört die Engine auf, sobald das Ergebnis feststeht: ab Tiefe 26, wenn der beste Zug 6 Tiefen lang gleich blieb und die Bewertung um höchstens 0,20 schwankte, spätestens nach 90 Sekunden pro Stellung (Fallen und Opfer werden vorher fertig geprüft). Ein neuer Zug startet sie wieder; „Weiterrechnen“ im Menü rechnet die aktuelle Stellung ohne diese Grenze weiter.
+- Ist die App im Hintergrund oder 5 Minuten unberührt, pausiert die Engine bis zur nächsten Berührung.
+- Bewertung, Pfeile und Varianten werden höchstens etwa 4-mal pro Sekunde neu gezeichnet.
 
 ## Stockfish 19 – Herkunft und Integration
 
