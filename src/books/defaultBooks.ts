@@ -13,6 +13,12 @@ import semiSlav from './pgn/semi-slav.pgn?raw';
  * the new default lines once (see loadBooks). Lines added by the user are kept.
  */
 export const MAIN_BOOK_VERSION = 3;
+/**
+ * Lines added to the default trap book later, by version. Stored books get exactly these
+ * (lines the user deleted earlier stay deleted). Raise the version when adding more.
+ */
+export const TRAP_LINES_ADDED: Record<number, string[]> = { 2: ['Lolli Gambit'] };
+export const TRAP_BOOK_VERSION = 2;
 
 export interface DefaultLine {
   name: string;
@@ -116,6 +122,7 @@ export const DEFAULT_BOOKS: DefaultBook[] = [
       { name: 'Tennison Gambit', color: 'w', pgn: String.raw`1. e4 d5 2. Nf3 dxe4 3. Ne5 f6 4. Qh5+ g6 5. Bc4 gxh5 6. Bf7#` },
       { name: "Legal's Mate", color: 'w', pgn: String.raw`1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 Nc6 5. h3 Bh5 6. Nxe5 Bxd1 7. Bxf7+ Ke7 8. Nd5#` },
       { name: 'Blackburne-Kostic Gambit', color: 'b', pgn: String.raw`1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3# ` },
+      { name: 'Lolli Gambit', color: 'w', pgn: String.raw`1. e4 e5 2. f4 exf4 3. Nf3 g5 4. Bc4 g4 5. Bxf7+ Kxf7 6. Ne5+ Ke6 7. Qxg4+ Kxe5 8. d4+ Kxd4 9. b4 Bxb4+ 10. c3+ Bxc3+ 11. Nxc3 Kxc3 12. Bb2+ Kxb2 13. Qe2+ Kxa1 14. O-O# 1-0` },
       { name: 'Lazard Gambit', color: 'b', pgn: String.raw`1. d4 Nf6 2. Nd2 e5 3. dxe5 Ng4 4. h3 Ne3 5. fxe3 Qh4+ 6. g3 Qxg3#` },
     ],
   },

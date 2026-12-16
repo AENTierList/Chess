@@ -1,6 +1,6 @@
 import type { GameTree } from '../chess/gameTree';
 import { defaultBooks, type Book } from '../books/bookIndex';
-import { MAIN_BOOK_VERSION } from '../books/defaultBooks';
+import { MAIN_BOOK_VERSION, TRAP_BOOK_VERSION, TRAP_LINES_ADDED } from '../books/defaultBooks';
 import type { SacrificeResult } from '../types';
 import { idbDelete, idbGet, idbGetAll, idbKeys, idbPut } from './db';
 
@@ -42,6 +42,7 @@ export async function loadBooks(): Promise<Book[]> {
     for (const b of defaultBooks()) await idbPut('books', b);
     await idbPut('meta', true, 'booksSeeded');
     await idbPut('meta', MAIN_BOOK_VERSION, 'mainBookVersion');
+    await idbPut('meta', TRAP_BOOK_VERSION, 'trapBookVersion');
   } else if (((await idbGet<number>('meta', 'mainBookVersion')) ?? 1) < MAIN_BOOK_VERSION) {
     // The default repertoire changed: swap the default lines, keep the user's own lines and weights.
     const fresh = defaultBooks().find((b) => b.id === 'main')!;
@@ -49,6 +50,18 @@ export async function loadBooks(): Promise<Book[]> {
     const own = old?.lines.filter((l) => l.source === 'user') ?? [];
     await idbPut('books', { ...fresh, weights: old?.weights ?? {}, lines: [...fresh.lines, ...own] });
     await idbPut('meta', MAIN_BOOK_VERSION, 'mainBookVersion');
+  }
+  const trapVersion = (await idbGet<number>('meta', 'trapBookVersion')) ?? 1;
+  if (seeded && trapVersion < TRAP_BOOK_VERSION) {
+    // New default trap lines: add only those, change nothing else.
+    const old = await idbGet<Book>('books', 'trap');
+    if (old) {
+      const names = Object.entries(TRAP_LINES_ADDED).flatMap(([v, n]) => (Number(v) > trapVersion ? n : []));
+      const fresh = defaultBooks().find((b) => b.id === 'trap')!;
+      const added = fresh.lines.filter((l) => names.includes(l.name) && !old.lines.some((o) => o.name === l.name));
+      if (added.length) await idbPut('books', { ...old, lines: [...old.lines, ...added] });
+    }
+    await idbPut('meta', TRAP_BOOK_VERSION, 'trapBookVersion');
   }
   const books = await idbGetAll<Book>('books');
   const order = ['main', 'gambit', 'trap'];

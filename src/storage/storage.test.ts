@@ -52,6 +52,20 @@ describe('IndexedDB persistence', () => {
     await saveBook(main);
   });
 
+  it('adds new default trap lines to a stored Trap Book once', async () => {
+    const trap = (await loadBooks()).find((b) => b.id === 'trap')!;
+    const mine = { id: 'tx', name: 'Meine Falle', color: 'w' as const, pgn: '1. e4 e5', source: 'user' as const };
+    const before = [...trap.lines.filter((l) => l.name !== 'Lolli Gambit'), mine];
+    await saveBook({ ...trap, lines: before });
+    await idbPut('meta', undefined, 'trapBookVersion');
+    const updated = (await loadBooks()).find((b) => b.id === 'trap')!;
+    expect(updated.lines.map((l) => l.name)).toEqual([...before.map((l) => l.name), 'Lolli Gambit']);
+    // Deleting it afterwards sticks.
+    await saveBook({ ...updated, lines: before });
+    expect((await loadBooks()).find((b) => b.id === 'trap')!.lines).toHaveLength(before.length);
+    await saveBook(trap);
+  });
+
   it('caches sacrifice analyses', async () => {
     const r = { uci: 'd3h7', classification: 'sound' } as SacrificeResult;
     await putCachedSacrifice('k', r);
