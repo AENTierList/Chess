@@ -315,3 +315,6 @@ input[type='color'] { width: 34px; height: 26px; border: 1px solid var(--line); 
 .switch-row input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
 .switch-row input:checked { background: var(--accent); }
 .switch-row input:checked::after { transform: translateX(18px); }
+
+/* ---------- real board: position does not fit the game ---------- */
+.board-mismatch { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }

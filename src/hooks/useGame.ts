@@ -77,6 +77,8 @@ export function useGame(sessionKey: SessionKey = 'current') {
   }), []);
   const flip = useCallback(() => setState((s) => ({ ...s, orientation: s.orientation === 'w' ? 'b' : 'w' })), []);
   const setOrientation = useCallback((o: Color) => setState((s) => ({ ...s, orientation: o })), []);
+  /** Jumps to a node of a possibly changed tree (moves made on the real board). */
+  const setPosition = useCallback((tree: GameTree, currentId: string) => setState((s) => (s.tree === tree && s.currentId === currentId ? s : { ...s, tree, currentId })), []);
   const newGame = useCallback((fen = START_FEN) => setState((s) => ({ ...fresh(fen), orientation: s.orientation })), []);
   const loadTree = useCallback((tree: GameTree, opts?: { hintsUsed?: number; savedGameId?: string; gameId?: string }) =>
     setState((s) => ({
@@ -100,6 +102,7 @@ export function useGame(sessionKey: SessionKey = 'current') {
 
   return {
     ...state,
+    sessionKey,
     restored,
     current,
     path,
@@ -111,6 +114,7 @@ export function useGame(sessionKey: SessionKey = 'current') {
     toEnd,
     flip,
     setOrientation,
+    setPosition,
     newGame,
     loadTree,
     deleteVariation,

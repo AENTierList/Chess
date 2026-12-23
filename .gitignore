@@ -9,3 +9,11 @@ src/books/compiled.json
 *.log
 .DS_Store
 .wrangler/
+
+# iPhone-App (wird bei GitHub gebaut)
+ios/*.xcodeproj
+ios/App/Info.plist
+ios/build
+ios/sim
+ios/Payload
+ios/*.ipa

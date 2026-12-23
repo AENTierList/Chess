@@ -1,0 +1,55 @@
+name: iPhone-App
+
+on:
+  push:
+    branches: [brett-test]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Projekt erzeugen
+        working-directory: ios
+        run: xcodegen generate
+      - name: App fuer das iPhone bauen (unsigniert)
+        working-directory: ios
+        run: |
+          xcodebuild -project SchachBrett.xcodeproj -scheme SchachBrett -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet build
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/SchachBrett.app Payload/
+          zip -qry SchachBrett.ipa Payload
+      - name: Im Simulator starten
+        working-directory: ios
+        run: |
+          xcodebuild -project SchachBrett.xcodeproj -scheme SchachBrett -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim \
+            CODE_SIGNING_ALLOWED=NO -quiet build
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in d.items() if 'iOS' in k for x in v if 'iPhone' in x['name']][-1])")
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" sim/Build/Products/Debug-iphonesimulator/SchachBrett.app
+          xcrun simctl launch "$ID" com.aentierlist.schachbrett --demo-board
+          sleep 75
+          xcrun simctl io "$ID" screenshot simulator.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ergebnis
+          path: |
+            ios/SchachBrett.ipa
+            ios/simulator.png
+      - name: Download-Link aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view brett-test >/dev/null 2>&1 || gh release create brett-test --prerelease --target brett-test \
+            --title 'Schach Brett (Test)' --notes 'Testversion der iPhone-App mit Verbindung zum Chessnut Pro. Installation mit Sideloadly oder AltStore.'
+          gh release upload brett-test ios/SchachBrett.ipa ios/simulator.png --clobber

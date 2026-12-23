@@ -18,6 +18,7 @@ import { useGame } from '../hooks/useGame';
 import { useAnalysis } from '../hooks/useAnalysis';
 import { useBooks } from '../hooks/useBooks';
 import { useHold } from '../hooks/useHold';
+import { useEBoard } from '../hooks/useEBoard';
 import { layoutArrows, type ArrowSpec } from '../analysis/arrows/arrows';
 import { arrowKindFor, tagsForMove } from '../analysis/classification/tags';
 import { moveCharacter } from '../analysis/classification/character';
@@ -52,6 +53,8 @@ export function AnalysisPage() {
   const coGame = useGame('coanalysis');
   const [coMode, setCoMode] = useState(readMode);
   const game = coMode ? coGame : mainGame;
+  const board = useEBoard(game);
+  const [boardError, setBoardError] = useState(false);
   const { books, compiled, compiledAll, upsert, remove, restoreDefaults, error: bookError } = useBooks(settings.enabledBooks, coMode);
   const [dialog, setDialog] = useState<DialogName>(null);
   const [opening, setOpening] = useState<OpeningName | null>(null);
@@ -256,6 +259,18 @@ export function AnalysisPage() {
   const idleTitle = coMode ? 'Co-Analysis' : 'Notation';
   const closeMenu = () => setDialog(null);
 
+  const boardStatus = {
+    off: 'Chessnut Pro über Bluetooth',
+    searching: 'Suche das Brett …',
+    connecting: 'Verbinde …',
+    connected: `Verbunden${board.battery ? ` · Akku ${board.battery.percent} %${board.battery.charging ? ' (lädt)' : ''}` : ''}`,
+    lost: 'Verbindung weg, versuche es erneut …',
+    error: board.message ?? 'Verbindung fehlgeschlagen',
+  }[board.state];
+  const adoptBoard = (side: Color) => {
+    if (confirm('Neue Partie mit der Stellung vom Brett beginnen? Die aktuelle Analyse wird ersetzt.')) setBoardError(!board.adopt(side));
+  };
+
   // Bottom bar: "Game" and "Reset" can swap places (menu switch, e.g. for left-handers).
   const gameButton = coMode ? <button onClick={openPositionMenu}>Stellung</button> : <button onClick={() => setDialog('game')}>Game</button>;
   const resetButton = (
@@ -333,6 +348,16 @@ export function AnalysisPage() {
 
         <div className="sheet-fixed">
           {gameOverText && !visible && <div className="gameover">{gameOverText}</div>}
+          {board.state === 'lost' && <div className="notice small">Brett: {boardStatus}</div>}
+          {board.mismatch && (
+            <div className="notice small board-mismatch" role="status">
+              <span>{boardError ? 'Diese Stellung ist so nicht möglich. Prüfe die Figuren.' : 'Die Figuren auf dem Brett passen nicht zur Partie. Stellung übernehmen?'}</span>
+              <span className="menu-row">
+                <button className="btn small" onClick={() => adoptBoard('w')}>Weiß am Zug</button>
+                <button className="btn small" onClick={() => adoptBoard('b')}>Schwarz am Zug</button>
+              </span>
+            </div>
+          )}
           {bookError && <div className="error small">{bookError}</div>}
           {an.notice && visible && <div className="notice small">{an.notice}</div>}
 
@@ -452,6 +477,10 @@ export function AnalysisPage() {
               <span>Reset und Game tauschen</span>
               <input type="checkbox" role="switch" checked={settings.swapGameReset} onChange={(e) => update({ swapGameReset: e.target.checked })} />
             </label>
+            <button className="menu-item" disabled={!board.available} onClick={board.state === 'off' || board.state === 'error' ? board.connect : board.disconnect}>
+              {board.state === 'off' || board.state === 'error' ? 'Brett verbinden' : board.state === 'connected' ? 'Brett trennen' : 'Abbrechen'}
+              <span className="menu-sub">{board.available ? boardStatus : 'Dieser Browser kann kein Bluetooth'}</span>
+            </button>
             <button className="menu-item" onClick={() => switchMode(!coMode)}>
               {coMode ? '‹ Zurück zur Hauptpartie' : 'Co-Analysis'}
               {!coMode && <span className="menu-sub">Eigenes Brett mit Stellungs-Editor und Screenshot</span>}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnalysisScheduler, type AnalysisState } from '../analysis/AnalysisScheduler';
+import { BOARD_ACTIVITY } from './useEBoard';
 import type { Settings } from '../settings/settings';
 
 /** Untouched for this long (ms): the engine pauses until the next touch. */
@@ -46,7 +47,7 @@ export function useAnalysis(settings: Settings, fen: string | null, active: bool
         update();
       }, IDLE_MS);
     };
-    const events = ['pointerdown', 'keydown', 'wheel'] as const;
+    const events = ['pointerdown', 'keydown', 'wheel', BOARD_ACTIVITY];
     events.forEach((e) => window.addEventListener(e, touched, { capture: true, passive: true }));
     document.addEventListener('visibilitychange', update);
     touched();

@@ -178,3 +178,11 @@ Bei einer Weitergabe muss der Quellcode (dieses Repository und die oben verlinkt
 - Die Erkennung „taktische Möglichkeit“ nutzt Schach, gewinnbringende Schlagzüge und neue Drohungen (statische Prüfung), solange der Zug höchstens 0,60 hinter dem besten liegt.
 - Polyglot-Bücher (`.bin`) werden nicht importiert.
 - Die vollständige Engine ist beim ersten Besuch rund 94 MiB groß (danach aus dem Cache). Auf schwachen Mobilgeräten empfiehlt sich die Lite-Variante.
+
+## Echtes Brett und iPhone-App (Test-Zweig `brett-test`)
+
+- Liest die Figuren eines Chessnut-Bretts (Air, Air+, Go, Pro) über Bluetooth LE nach der [Anleitung des Herstellers](https://github.com/chessnutech/Chessnut_eBoards). Die LEDs werden nicht benutzt.
+- `src/board`: Protokoll, Zugerkennung (auch Rochade, Umwandlung, Zurücknehmen, neue Partie) und die Verbindung. Verbunden wird im Menü mit „Brett verbinden“.
+- `ios/`: kleine iPhone-App, die die Webseite des Test-Zweigs anzeigt und das Bluetooth übernimmt. Änderungen an der Webseite brauchen keine neue App.
+- `.github/workflows/ios.yml` baut die App bei GitHub und legt `SchachBrett.ipa` in das Release `brett-test`. Sie ist unsigniert und wird mit Sideloadly oder AltStore installiert.
+- Ohne Brett testen: `?brett=sim` an die Adresse hängen, dann in der Konsole `__brett.set('<Figurenteil einer FEN>')`.
